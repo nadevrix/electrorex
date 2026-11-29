@@ -20,10 +20,10 @@ export function SiteHeader() {
   return (
     <header className="sticky top-4 z-40 mx-auto max-w-6xl px-4">
       <div className="rounded-2xl bg-white px-5 py-3 shadow-[0_6px_24px_rgba(17,24,20,0.06)]">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-4">
           <Link
             href="/"
-            className="flex shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2ca866] rounded-lg"
+            className="flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2ca866] rounded-lg"
           >
             <img
               src="/assets/electrorex-logo-light.png"
@@ -34,16 +34,16 @@ export function SiteHeader() {
             />
           </Link>
 
-          <nav aria-label="Primary" className="hidden lg:flex items-center gap-1 min-w-0">
-            <ul className="flex items-center gap-1 text-sm font-medium text-[#4a5d53]">
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
+            <ul className="flex items-center gap-7 text-sm font-medium text-[#4a5d53]">
               {links.map((item) => {
                 const isCurrent = pathname === item.href;
                 return (
-                  <li key={item.href} className="shrink-0">
+                  <li key={item.href}>
                     <Link
                       href={item.href}
                       aria-current={isCurrent ? "page" : undefined}
-                      className={`whitespace-nowrap transition-colors hover:text-[#111814] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2ca866] rounded px-3 py-1.5 block ${
+                      className={`transition-colors hover:text-[#111814] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2ca866] rounded px-1 py-0.5 ${
                         isCurrent ? "text-[#111814] font-semibold" : ""
                       }`}
                     >
@@ -55,16 +55,16 @@ export function SiteHeader() {
             </ul>
           </nav>
 
-          <div className="hidden lg:flex shrink-0 items-center gap-2">
+          <div className="hidden md:flex items-center gap-2.5">
             <Link
               href="/login"
-              className="whitespace-nowrap rounded-full border border-[#111814]/15 px-4 py-2 text-xs font-semibold text-[#111814] hover:bg-[#f3f4f2] transition-colors"
+              className="rounded-full border border-[#111814]/15 px-4 py-2 text-xs font-semibold text-[#111814] hover:bg-[#f3f4f2] transition-colors"
             >
               Iniciar sesión
             </Link>
             <Link
               href="/register"
-              className="whitespace-nowrap rounded-full bg-[#37ad6b] px-4 py-2 text-xs font-semibold text-[#0b1810] hover:bg-[#2ca866] transition-colors"
+              className="rounded-full bg-[#37ad6b] px-4 py-2 text-xs font-semibold text-[#0b1810] hover:bg-[#2ca866] transition-colors"
             >
               Comenzar
             </Link>
@@ -72,7 +72,7 @@ export function SiteHeader() {
 
           <button
             type="button"
-            className="lg:hidden rounded-lg p-2 text-[#111814] hover:bg-[#f3f4f2]"
+            className="md:hidden rounded-lg p-2 text-[#111814] hover:bg-[#f3f4f2]"
             aria-expanded={mobileOpen}
             aria-controls="mobile-site-menu"
             aria-label={mobileOpen ? "Cerrar menú" : "Abrir menú"}
@@ -86,7 +86,7 @@ export function SiteHeader() {
           <nav
             id="mobile-site-menu"
             aria-label="Mobile"
-            className="mt-3 pt-3 border-t border-[#111814]/10 lg:hidden"
+            className="mt-3 pt-3 border-t border-[#111814]/10 md:hidden"
           >
             <ul className="space-y-2 text-sm font-medium text-[#111814]">
               {links.map((item) => (
