@@ -59,13 +59,15 @@ function connectWs() {
 
     if (msg.t === "CMD") {
       const targetRoute = String(msg.route ?? route);
+      const item = (msg.item ?? {}) as Record<string, unknown>;
+      const chain = (msg.chain ?? {}) as Record<string, unknown>;
       const line = JSON.stringify({
         t: "CMD",
         id: msg.id,
         action: msg.action,
-        sku: String(msg.sku ?? "item"),
-        slot: Number(msg.slot ?? 1),
-        tx: String(msg.tx ?? ""),
+        sku: String(msg.sku ?? item.sku ?? "item"),
+        slot: Number(msg.slot ?? item.slot ?? 1),
+        tx: String(msg.tx ?? chain.tx ?? ""),
       });
 
       const targetPort = serialConnections.get(targetRoute);
@@ -126,9 +128,9 @@ function startInteractiveCli(ws: WebSocket) {
         id: `cli_${Date.now()}`,
         route: targetRoute,
         kind: "CASH_SALE",
-        item_code: "CocaCola",
-        amount: "2",
-        currency: "Bs",
+        subject: "slot-1",
+        value: "5.00",
+        unit: "BOB",
         data: { origen: "linux_bridge" },
       })
     );

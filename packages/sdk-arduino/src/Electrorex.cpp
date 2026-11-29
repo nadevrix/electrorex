@@ -271,7 +271,8 @@ RexResult ElectrorexDevice::postJson(const String& path, const String& jsonBody)
 
   if (code >= 200 && code < 300) {
     String statusStr = extractJsonString(payload, "status");
-    result.status = statusStr == "TX_PENDING" ? RexStatus::TX_PENDING : RexStatus::TX_CONFIRMED;
+    result.status =
+        (statusStr == "TX_PENDING" || statusStr == "QUEUED") ? RexStatus::TX_PENDING : RexStatus::TX_CONFIRMED;
   } else {
     result.status = RexStatus::ERR_REJECTED;
     result.errorMessage = extractJsonString(payload, "error");

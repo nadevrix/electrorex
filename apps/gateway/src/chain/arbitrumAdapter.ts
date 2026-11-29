@@ -225,15 +225,15 @@ export class ArbitrumAdapter implements ChainAdapter {
       if (!input.contractCall) {
         throw new Error("CALL_CONTRACT requiere definición de contrato y función");
       }
+      callData = encodeFunctionData({
+        abi: input.contractCall.abiJson as Abi,
+        functionName: input.contractCall.functionName,
+        args: input.contractCall.args,
+      });
       if (input.device.signing_mode === "EDGE_ECDSA") {
         if (!input.edgeSignature) throw new Error("Falta firma ECDSA del dispositivo");
         deviceSig = input.edgeSignature;
       } else {
-        callData = encodeFunctionData({
-          abi: input.contractCall.abiJson as Abi,
-          functionName: input.contractCall.functionName,
-          args: input.contractCall.args,
-        });
         const deviceAcc = this.decryptDeviceAccount(input.device);
         deviceSig = await deviceAcc.signTypedData({
           domain,

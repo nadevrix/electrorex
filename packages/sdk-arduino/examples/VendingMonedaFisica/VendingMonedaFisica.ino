@@ -68,7 +68,7 @@ void loop() {
     // Ejemplo libre: registro físico descentralizado en Arbitrum bajo la wallet EVM de este SP
     String payload = "{\"metodo\":\"MONEDA_FISICA\",\"pulsos\":" + String(pulses) + "}";
     RexResult res = rex.recordSale("slot-1", "5.00", "BOB", payload);
-    if (res.status == RexStatus::TX_CONFIRMED) {
+    if (res.status == RexStatus::TX_CONFIRMED || res.status == RexStatus::TX_PENDING) {
       Serial.println("Arbitrum OK: " + res.txHash);
     } else {
       Serial.println("Error: " + res.errorMessage);

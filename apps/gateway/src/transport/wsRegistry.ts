@@ -91,6 +91,11 @@ class WsRegistry {
       id: cmd.id,
       route,
       action: cmd.action,
+      sku: cmd.sku,
+      slot: cmd.slot,
+      paid_amount: cmd.paidAmount,
+      currency: cmd.currency,
+      tx: cmd.txHash,
       item: {
         sku: cmd.sku,
         slot: cmd.slot,
