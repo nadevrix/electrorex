@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Cpu, Download, KeyRound, Server, ShieldCheck } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LiveTicker } from "@/components/LiveTicker";
+import { CommunitySupportCard } from "@/components/CommunitySupportCard";
 
 export default function HomePage() {
   return (
@@ -15,7 +16,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6 space-y-6 min-w-0">
               <div className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#19724f]">
-                Open Source · Arbitrum EVM · $0.00 por Wallet
+                Testnet Abierta · Arbitrum Sepolia · $0.00 por Wallet
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight leading-[1.04] text-[#111814]">
@@ -169,6 +170,11 @@ export default function HomePage() {
             </article>
           </div>
         </section>
+
+        {/* Lanzamiento Abierto en Testnet + Donaciones Comunitarias */}
+        <section id="donaciones" className="mx-auto max-w-6xl px-4 sm:px-6 py-10">
+          <CommunitySupportCard variant="full" />
+        </section>
       </main>
 
       <footer className="mt-10">
@@ -185,7 +191,7 @@ export default function HomePage() {
             />
             <div className="flex items-center gap-2 font-mono text-xs text-white/70">
               <ShieldCheck className="h-4 w-4 text-[#37ad6b] shrink-0" aria-hidden="true" />
-              <span>Arbitrum Sepolia & Arbitrum One · Open Source EVM WaaS</span>
+              <span>Arbitrum Sepolia Activa · Roadmap Arbitrum One · Open Source EVM WaaS</span>
             </div>
           </div>
         </div>

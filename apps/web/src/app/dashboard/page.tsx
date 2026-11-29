@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, Plus, RefreshCw, Server, ShieldCheck } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { CommunitySupportCard } from "@/components/CommunitySupportCard";
 import { apiFetch } from "@/lib/api";
 
 interface ServerRow {
@@ -474,6 +475,8 @@ export default function DashboardOverviewPage() {
             </table>
           </div>
         </section>
+
+        <CommunitySupportCard variant="compact" />
       </div>
     </DashboardShell>
   );

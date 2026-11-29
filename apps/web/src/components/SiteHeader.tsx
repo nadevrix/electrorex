@@ -12,6 +12,7 @@ export function SiteHeader() {
   const links = [
     { href: "/#como-funciona", label: "Arquitectura" },
     { href: "/#casos", label: "Casos de uso" },
+    { href: "/#donaciones", label: "Donaciones" },
     { href: "/sdk", label: "Librerías y SDKs" },
     { href: "/dashboard", label: "Dashboard" },
   ];

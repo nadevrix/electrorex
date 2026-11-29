@@ -281,6 +281,16 @@ video {
   transition: opacity 0.15s;
 }
 
+.rex-copy-tip[data-failed="true"] {
+  color: #dc2626;
+}
+
 .rex-copy-tip[data-visible="true"] {
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rex-copy-tip {
+    transition: opacity 0.01ms;
+  }
 }

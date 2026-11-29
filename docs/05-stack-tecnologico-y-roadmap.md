@@ -49,8 +49,9 @@
 - **Repositorio limpio:**
   - Prohibido subir secretos, llaves privadas, API keys de Render/Neon/RPC o archivos compilados (`dist/`, `.next/`, `out/`, `cache/`).
   - Todo `.env.example` documenta únicamente variables sin valores reales.
-- **Sostenibilidad Open Source:**
-  - Código abierto comunitario (para auditoría técnica, confianza de electrónicos y aplicación a grants de Arbitrum) + planes básicos cloud pagos que financian el VPS, RPC y el gas del `Relayer`.
+- **Sostenibilidad Open Source y Lanzamiento Inicial (Testnet + Donaciones):**
+  - **Etapa actual (100% Arbitrum Sepolia Testnet):** Plataforma gratuita (`$0` para desarrolladores y hardware) sobre `ElectrorexRegistry` (`0xd5acc458ebce052339491ef8f4c86e41897a02e0`) para pruebas reales con placas físicas.
+  - **Financiamiento comunitario transparente:** Antes de habilitar planes SaaS pagos en **Arbitrum One (Mainnet)**, la infraestructura mínima (`$7/mes` Render Starter para WebSockets 24/7 + reserva inicial de gas ETH del Relayer) se sostiene mediante **donaciones comunitarias** a la wallet pública EVM `0xD2F6a66422f148B1a48408276D05DDDa603AaCFB` (red recomendada: **Arbitrum One** — `ETH`, `USDC`, `USDT`).
 
 ---
 
