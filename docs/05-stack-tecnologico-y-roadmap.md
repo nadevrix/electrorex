@@ -1,89 +1,63 @@
-# 05 · Stack Tecnológico, Monorepo y Roadmap (`Electrorex`)
+# 05 · Stack Tecnológico, Infraestructura (Neon + Render) y Roadmap (`Electrorex v2`)
+
+---
 
 ## 1. Stack Tecnológico Definitivo
 
-| Capa | Tecnología Elegida | Justificación Técnica y de Hackathon |
+| Capa | Tecnología | Justificación |
 | :--- | :--- | :--- |
-| **Smart Contract** | **Rust + Anchor en Solana Devnet** | Programa único en Rust desplegado en Devnet (`27ujw8mnSokksbNTHzNpViYdNw4BzFyS6zzzrT4D1mNv`). Registra cada **Microcontrolador (`SP`)** con su propia `device_wallet` y firma sus eventos libres (`emit!`). *(Los microcontroladores nunca ejecutan Rust).* |
-| **Hardware Gateway** | **Node.js (TypeScript) + Fastify + `@fastify/websocket`** | Desplegable en **Render** (`WSS` sobre puerto 443). Valida `Server Key` + ruta de `SP` (o `Device Secret`), aísla API Keys y Webhooks por Servidor, y firma cada evento en Solana usando la **`device_wallet` única de ese `SP`** patrocinada con Fee Payer. |
-| **Dashboard + API** | **Next.js (App Router, TS) + Tailwind CSS** | Interfaz institucional minimalista (`#F3F4F2` + superficies blancas limpias). `Servidores` aislados por cliente → `Microcontroladores (con wallet Solana única y retiros SOL)`, `API Keys`, `Webhooks`, `Eventos RPC` y selector de librerías por placa. |
-| **Base de Datos** | **PostgreSQL (`pg` / Render Postgres)** | Almacena usuarios (`username` + `password_hash`), servidores con su clave de servidor, `api_keys` y `webhooks` ligados a `server_id`, microcontroladores (`SP`) e historial indexado con moneda libre (`Bs`, `USD`, `SOL`, etc.). |
-| **Librerías / SDKs** | **C++ (`ESP8266`/`ESP32`), Python (`Raspberry Pi`/Linux), Node (`@electrorex/sdk` + `s1-bridge`)** | Selector de plataforma con librerías reales descargables en `.zip` y snippets pre-rellenados. |
-| **Indexador / Pagos UX** | **Solana Devnet RPC (`@coral-xyz/anchor`, `@solana/web3.js`)** | Confirma firmas on-chain de cada `device_wallet` y habilita polling / comandos WebSocket en tiempo real para accionar hardware físico. |
+| **Smart Contracts** | **Solidity + Hardhat (`viem`) en Arbitrum** | Contratos EVM ligeros en **Arbitrum Sepolia** (pruebas) y **Arbitrum One** (prod) con layout compatible con Foundry (`contracts/src`). Creación de wallets `$0`, sin renta de cuentas, y compatibilidad futura directa con Base. |
+| **Backend / Gateway** | **Node.js (TS) + Fastify + `@fastify/websocket` + `viem`** | Monolito modular en capas (`transport`, `modules`, `chain`, `infra`). `viem` aporta tipado estricto EIP-712, ABI encoding y menor peso que ethers v5. |
+| **Frontend / Panel** | **Next.js 15 (App Router, TS) + Tailwind CSS v4** | UI institucional limpia, **100% responsive móvil-first** y panel principal ampliado con métricas exactas. |
+| **Base de Datos** | **PostgreSQL en Neon (Postgres 17)** | Proyecto serverless gestionado con *branching* para migraciones limpias y sin expiración a los 30 días. |
+| **SDKs Hardware** | **C++ (`ESP8266`/`ESP32`/`Arduino`), Python, TypeScript** | Desacoplados de la blockchain; hablan solo `HTTPS`/`WSS` con el Gateway. |
 
 ---
 
-## 2. Estructura del Monorepo
+## 2. Infraestructura, Base de Datos y Dominios (Paso a Paso por Costo)
 
-```text
-.
-├── AGENTS.md                         # Mapa rápido y reglas para humanos/IA
-├── LICENSE                           # Licencia MIT Open-Source
-├── README.md                         # Portada en inglés, direcciones Devnet y setup
-├── render.yaml                       # Blueprint Render (PostgreSQL + Gateway + Web)
-├── docs/                             # Documentación técnica viva (fuente de verdad)
-├── programs/
-│   └── electrorex/                   # Smart Contract Rust (Anchor) + IDL
-├── apps/
-│   ├── gateway/                      # Servidor Fastify + WS + KMS AES-256-GCM + Fee Payer
-│   └── web/                          # Dashboard Next.js 15 institucional + Proxy /v1
-├── packages/
-│   ├── sdk-ts/                       # SDK TypeScript para desarrolladores (Query + Webhooks)
-│   ├── sdk-python/                   # SDK Python + puente USB-Serial para Raspberry Pi / Linux
-│   ├── sdk-arduino/                  # Librería Arduino IDE / PlatformIO (ESP8266/ESP32/Serial)
-│   └── s1-bridge/                    # Puente Node.js USB-Serial -> WebSocket
-├── scripts/
-│   ├── e2e-test.mjs                  # Suite E2E multi-tenant + Devnet RPC
-│   └── start-dev.sh                  # Arranque local Gateway (:4000) + Web (:3000)
-└── supabase/
-    └── migrations/                   # Esquema PostgreSQL completo
-```
+### A. Base de Datos: Neon Free → Neon Launch/Scale (No Render Postgres Free)
+- **Por qué seguimos con Neon en la Etapa Inicial (`$0/mes`):**
+  - El plan Free de Render Postgres caduca y suspende la base de datos a los 30 días; **Neon Free no expira por tiempo** y ofrece 1 GB + Postgres 17 (más que suficiente para decenas de miles de eventos iniciales).
+- **Alineación obligatoria de región (Latencia):**
+  - El proyecto actual de Neon vive en **`aws-us-east-1` (Virginia)**. Los servicios en Render deben desplegarse en **`virginia` (`us-east`)** (no `oregon`) para minimizar latencia Gateway ↔ PostgreSQL.
+- **Cuándo subir de plan en Neon:**
+  - Cuando haya tráfico 24/7 constante con clientes pagos y se necesite mayor cómputo mensual continuo y retención extendida de backups, se migra a Neon de pago (o a Render Postgres Starter si se prefiere tarifa plana).
 
----
+### B. Servicios y Presupuesto en Render (`$0` → `$7/mes` → `$14+/mes`)
+- **Problema del plan Free de Render en Web/Gateway:** Se duerme (*spin-down*) tras ~15 minutos de inactividad y corta los WebSockets (`WSS`) de los microcontroladores en calle.
+- **Estrategia escalonada eficiente en costos:**
+  1. **Desarrollo / Demo v2 (`$0/mes`):** Render Free (`virginia`) + Neon Free (`us-east-1`) para pruebas internas y en Arbitrum Sepolia.
+  2. **Primeros Pilotos Reales (`$7/mes` total, NO `$14` ni `$21`):**
+     - Opción recomendada A: **Un solo Web Service Starter (`$7/mes`)** llamado `electrorex` (o servir `apps/web` como Static Site `$0` + `apps/gateway` en **1 único servicio Starter `$7/mes`** donde corren API, WSS y worker juntos).
+     - Así los microcontroladores mantienen `WSS` vivo 24/7 sin pagar doble servidor ni base de datos extra todavía.
+  3. **Producción Escala:** Worker separado para indexación/webhooks + Neon de pago + RPC dedicado (Alchemy / QuickNode Arbitrum).
 
-## 3. Plan de Fases para el Hackathon (`Best App Overall on Solana`)
-
-### Estrategia de Ejecución (Pragmática en 2 Etapas)
-> **Principio rector:** Primero que **funcione al 100% en pantalla** (APIs reales, transacciones reales en Solana Devnet, `ESP8266` conectando y ejecutando). **Después**, antes de publicar el repo final en GitHub para revisión de código, endurecer errores críticos, seguridad de producción y tests.
-
-### Etapa 1 · MVP 100% Funcional en Pantalla (Prioridad Inmediata)
-1. **Fase 0 · Documentación y Marca *(Completada)*:** Docs `01..07`, logo recortado sin fondo (`docs/assets/`) y plan de assets visuales institucionales.
-2. **Fase 1 · Smart Contract Anchor Mínimo (`programs/electrorex`):**
-   - Contrato limpio en Rust (Anchor) desplegado en **Solana Devnet** con: `register_device`, `upsert_item`, `sign_device_event`, `execute_payment` (SOL + USDC-Devnet) y `withdraw`.
-   - Prioridad: que firme, facture y emita eventos reales visibles en **Solana Explorer** sin lógica excesiva.
-3. **Fase 2 · APIs + Gateway WSS (`apps/gateway`):**
-   - Endpoints REST (`/v1`) + WebSocket (`WSS` para Render) + generación de wallets + firma Fee Payer + generación de transacciones Solana Devnet + Webhooks funcionando 100%.
-4. **Fase 3 · Dashboard + Selector SDK (`apps/web`, `packages/sdk-arduino`):**
-   - UI clara institucional (`#F3F4F2` + paleta verde del logo) con descarga real de `.zip` (`ESP8266`, `ESP32`, `Raspberry Pi Python`, `Linux Node.js`) y snippets pre-rellenados.
-   - Flujo completo visible en pantalla: firmar evento o pagar ítem → ver transacción Devnet confirmada → ver pulso/evento en el **`ESP8266` real** + retiro SOL.
-
-### Etapa 2 · Endurecimiento de Producción y Entrega Final *(Completada para GitHub + Render)*
-5. **Fase 4 · Seguridad, Edge Cases y Auditoría de Código:**
-   - Anti-replay `boot_epoch` en EEPROM/Flash, cifrado KMS `AES-256-GCM`, comparación de secretos en tiempo constante, separación estricta JWT dueño vs API Keys en retiros, pruebas Rust (`cargo test`) + suite E2E contra Solana Devnet (`scripts/e2e-test.mjs`).
-6. **Fase 5 · Despliegue Público + Video Demo (`< 3 min`):**
-   - Program ID de Devnet publicado en `README.md`, repositorio público limpio en GitHub con licencia MIT e instrucciones reproducibles, blueprint `render.yaml` listo para despliegue en la nube y video `< 3 min` con hardware físico.
+### C. Dominios Limpios (Evitar `electrorex-web.onrender.com` en Hardware)
+- **Regla de oro IoT:** Nunca quemar un subdominio `.onrender.com` en microcontroladores instalados en calle; si cambias de nube tendrías que re-flashear físicamente cada placa.
+- **Solución:**
+  1. **Dominio propio (1 dominio, ej. `electrorex.io` o `electrorex.dev`):**
+     - `electrorex.io` (o `app.electrorex.io`) → Web y Dashboard.
+     - `api.electrorex.io` → Gateway REST y `wss://api.electrorex.io/v1/connect`.
+  2. **Transición temporal antes de comprar dominio:** Renombrar los servicios en Render para evitar nombres largos/confusos (ej. `electrorex.onrender.com` para Web y `api-electrorex.onrender.com` para Gateway, o unificado en `electrorex.onrender.com`).
 
 ---
 
-## 4. Requisitos Oficiales del Track (Checklist de Verificación)
+## 3. Higiene del Repositorio GitHub y Estrategia Open Source
 
-- **Track:** *Best App Overall on Solana* (`5,000 USDC` total: 1st `2,500`, 2nd `1,500`, 3rd `1,000`).
-- **Obligatorios:**
-  - Nombre del proyecto (`Electrorex`) y descripción corta.
-  - Programa único en Rust (Anchor) desplegado al menos en **Solana Devnet**.
-  - Direcciones del contrato desplegado mencionadas en el `README.md`.
-  - Repositorio público en GitHub (`README.md` + instrucciones de setup).
-  - Video demo (`< 3 min`) + enlace de **Live Demo**.
-- **Bonus points:**
-  - Código único que demuestre uso consistente y considerable de librerías y SDKs de Solana (`anchor-lang`, `anchor-spl`, `@coral-xyz/anchor`, `@solana/web3.js`, `@solana/spl-token`, `bs58`).
+- **Respaldo histórico:** El MVP original de Solana permanece preservado localmente en la rama `archive/solana-mvp`.
+- **Repositorio limpio:**
+  - Prohibido subir secretos, llaves privadas, API keys de Render/Neon/RPC o archivos compilados (`dist/`, `.next/`, `out/`, `cache/`).
+  - Todo `.env.example` documenta únicamente variables sin valores reales.
+- **Sostenibilidad Open Source:**
+  - Código abierto comunitario (para auditoría técnica, confianza de electrónicos y aplicación a grants de Arbitrum) + planes básicos cloud pagos que financian el VPS, RPC y el gas del `Relayer`.
 
 ---
 
-## 5. Registro de Decisiones Cerradas
+## 4. Roadmap de Construcción v2 (Limpio desde Cero)
 
-1. **Nombre oficial:** **Electrorex** *(confirmado)*.
-2. **Blockchain y lenguaje:** Smart Contract en **Rust (Anchor)** sobre **Solana Devnet**; microcontroladores en **C/C++ (Arduino IDE)** y servidores locales en **Python / Node.js** *(confirmado)*.
-3. **Wallet por Microcontrolador y Moneda Libre:** La Public Key Solana (`device_wallet`) y PDA pertenecen a cada **Microcontrolador (`SP`)** para que cada chip firme y reciba fondos como entidad única en RPC. Los eventos admiten montos y monedas libres (ej. `"CocaCola"`, `"2"`, `"Bs"`), con bóveda y retiros nativos en **SOL** *(sin activar ATAs de USDC en MVP — confirmado)*.
-4. **Aislamiento Multi-Tenant B2B por Servidor:** **API Keys**, **Webhooks**, **`Server Key`** y **Eventos RPC** viven aislados **por Servidor (= Cliente)**; los `SP` de un cliente pueden compartir la `Server Key` enviando su identificador único de `SP` para firmar con su wallet individual *(confirmado)*.
-5. **Selector Real de Librerías:** Descargas `.zip` y snippets pre-rellenados por entorno (**ESP8266**, **ESP32**, **Raspberry Pi Python**, **Servidor Linux Node.js**) *(confirmado)*.
-6. **Identidad visual:** Estilo institucional claro (`#F3F4F2`, `#FFFFFF`), sin botones de simulación, sin `Select Wallet`, slug autogenerado y límite diario manual opcional desactivado por defecto *(confirmado)*.
+1. **Fase 0 · Documentación Maestra v2 *(En curso)*:** Actualizar `docs/01..07` y `AGENTS.md` a Arbitrum, arquitectura modular, Neon/Render y UI móvil-first.
+2. **Fase 1 · Limpieza + Contratos Arbitrum (`contracts/`):** Archivar código Solana obsoleto en `main`, inicializar `contracts/` (Hardhat + `viem`, layout `src/` compatible con Foundry), implementar `ElectrorexRegistry.sol` + tests unitarios EVM y desplegar en **Arbitrum Sepolia**.
+3. **Fase 2 · Gateway Modular en Capas (`apps/gateway`):** Reescribir el backend limpio (`transport/`, `modules/`, `chain/arbitrum`, `infra/`) con cola asíncrona (`202 ACCEPTED` → worker RPC), soporte `RECORD_DATA` + `CALL_CONTRACT` + `CMD/ACK`, y migraciones limpias en Neon.
+4. **Fase 3 · UI Mobile-First + Panel Ampliado + Nuevas Imágenes (`apps/web`):** Corregir desbordes en celular, ampliar el panel principal con métricas reales precisas, renovar copy e imágenes 3D coherentes.
+5. **Fase 4 · SDKs Actualizados + Pilotos Reales:** Adaptar `sdk-arduino`, `sdk-python` y `sdk-ts` al protocolo v2 (`ECDSA` opcional en `ESP32` + `HMAC` en `ESP8266`), probar contra hardware real y desplegar con dominio limpio en Render (`virginia`) + Neon.

@@ -1,76 +1,54 @@
-# 07 · Identidad Visual, UI Institucional y Plan de Assets (`Electrorex`)
+# 07 · Identidad Visual, UI Mobile-First, Panel Ampliado y Assets (`Electrorex v2`)
 
-Este documento define la estética oficial de **Electrorex**, basada en el minimalismo editorial institucional adaptado 100% a la marca y paleta extraída del **logo oficial de Electrorex**.
-
----
-
-## 1. Logo Oficial Recortado y Sin Fondo
-
-Los activos oficiales ya están recortados y con fondo transparente en `docs/assets/`:
-- **[electrorex-logo-light.png](./assets/electrorex-logo-light.png)** — Logo completo para fondos claros (`#FFFFFF` / `#F3F4F2`, navbar principal).
-- **[electrorex-logo-dark.png](./assets/electrorex-logo-dark.png)** — Logo completo con texto blanco para fondos oscuros (`#0A0F0C`, footer / README oscuro / video).
-- **[electrorex-emblem.png](./assets/electrorex-emblem.png)** — Isotipo solo (escudo + dinosaurio circuito) para favicons, badges e íconos de dispositivo.
+Este documento define la estética oficial de **Electrorex v2**, conservando su identidad institucional limpia (`#F3F4F2` + verde selva del logo oficial) mientras corrige los errores de vista móvil, amplia el panel principal con métricas precisas y renueva los ejemplos e imágenes.
 
 ---
 
-## 2. Paleta de Colores (Extraída del Logo Oficial)
+## 1. Logo y Paleta Oficial (Se Mantiene la Marca)
 
-A diferencia de las típicas webs cripto recargadas de neón oscuro, la interfaz principal adopta una **estética institucional clara, aireada y casi sin bordes**, usando el verde selva del logo como acento protagonista:
+- **Activos base:** [electrorex-logo-light.png](./assets/electrorex-logo-light.png), [electrorex-logo-dark.png](./assets/electrorex-logo-dark.png), [electrorex-emblem.png](./assets/electrorex-emblem.png).
+- **Paleta:**
+  - `--bg-canvas`: `#F3F4F2` | `--bg-surface`: `#FFFFFF` | `--bg-subtle`: `#EAECE8`
+  - `--text-primary`: `#111814` | `--text-secondary`: `#4A5D53`
+  - `--rex-green`: `#2CA866` | `--rex-green-bright`: `#37AD6B` | `--rex-green-deep`: `#19724F` | `--rex-mint`: `#D9EFE2`
 
-| Token | Hex | Origen / Uso en la UI |
+---
+
+## 2. Correcciones Obligatorias de Responsividad (Celular 360px+)
+
+En la v1 existían quiebres en pantallas móviles por cadenas largas (`serverKey`, hashes de tx, direcciones) y contenedores sin control de desborde. En v2 es **regla estricta**:
+
+1. **Nunca `shrink-0` ni ancho rígido en llaves/hashes:** Toda dirección `0x...`, `route`, `srv_live_...` y `tx_hash` debe vivir en contenedores con `min-w-0 flex-1` y formato truncado legible + botón copiar, o `break-all` controlado.
+2. **Encabezados y botones apilables:** En `< 640px`, los headers de página, formularios de acción y barras de filtros pasan a columna limpia con botones de ancho completo y área táctil mínima de `44px`.
+3. **Tablas como tarjetas en móvil:** En pantallas estrechas, los listados de eventos, API keys y webhooks se muestran como tarjetas apiladas con etiquetas claras y cero scroll horizontal roto de toda la página.
+4. **Cero texto duro desactualizado:** Eliminar etiquetas fijas incorrectas (como `"Devnet"`, `"0 SOL"`, `"CocaCola · 2 Bs"`). Cada dato en pantalla debe corresponder exactamente al estado real devuelto por el backend y la red Arbitrum activa.
+
+---
+
+## 3. Panel Principal Ampliado (`/dashboard`)
+
+El dashboard pasa de ser solo una lista simple de servidores a un **Centro de Operaciones Claro y Preciso**:
+
+1. **KPIs Reales en Cabecera:**
+   - Servidores activos (clientes)
+   - Nodos `SP` registrados y cuántos están `Online` ahora mismo
+   - Transacciones confirmadas en **Arbitrum** (24h / total) y tasa de éxito
+   - Red activa y contratos vinculados
+2. **Resumen Operativo + Actividad Reciente Global:**
+   - Últimos eventos on-chain de todos los servidores con enlace directo a **Arbiscan**, estado exacto (`TX_CONFIRMED`, `QUEUED`, `FAILED`) y acceso rápido al Servidor/SP correspondiente.
+   - Indicador claro de uso/cuota del plan (ej. eventos incluidos en el mes) para evitar sorpresas de gas.
+3. **Navegación Limpia:**
+   - `Resumen y Servidores` | `Actividad Arbitrum` | `Librerías y SDKs` | *(y dentro de cada Servidor: `Nodos SP`, `Contratos`, `Eventos`, `API Keys`, `Webhooks`, `SDKs`)*.
+
+---
+
+## 4. Renovación de Landing (`/`) e Imágenes Coherentes
+
+Se eliminan los textos confusos de `"CocaCola · 2 Bs"` y la ilustración plana 2D anterior (`asset-case-cow.png`), reemplazándolos por **casos de uso universales** explicados con precisión técnica y un set visual 100% coherente en **3D minimalista mate** (carbón + verde esmeralda sobre `#F3F4F2`):
+
+| Pieza | Qué debe comunicar | Ubicación |
 | :--- | :--- | :--- |
-| `--bg-canvas` | `#F3F4F2` | Fondo mineral claro principal |
-| `--bg-surface` | `#FFFFFF` | Navbar flotante, tarjetas de dispositivo y modales (sin bordes gruesos, separación por superficie y sombra ultra sutil) |
-| `--bg-subtle` | `#EAECE8` | Superficies secundarias, pills inactivas y hover suave |
-| `--text-primary` | `#111814` | Titulares editoriales grandes, botones primarios oscuros y cifras clave |
-| `--text-secondary` | `#4A5D53` | Subtítulos, descripciones y texto secundario (`REX`) |
-| `--rex-green` | `#2CA866` | **Verde principal del logo Electrorex** (badges activos, estados `ONLINE`, CTAs destacados) |
-| `--rex-green-bright` | `#37AD6B` | Acento brillante para botones CTA de navbar y **cinta/ticker inferior en vivo** |
-| `--rex-green-deep` | `#19724F` | Verde bosque oscuro del escudo (hover, iconos, texto sobre menta) |
-| `--rex-mint` | `#D9EFE2` | Fondo suave de neblina/badges y resaltados de estado |
-| `--border-hairline` | `rgba(17, 24, 20, 0.08)` | Líneas mínimas únicamente en inputs o botones secundarios |
-| `--status-warn` | `#D97706` | `TX_PENDING` / espera de confirmación |
-| `--status-danger` | `#DC2626` | `Kill Switch` / `ERR_NO_SIGNAL` |
-
----
-
-## 3. Estructura de la Interfaz
-
-### A. Landing Page (`/`)
-1. **Navbar Flotante (`rounded-2xl bg-white shadow-sm`):**
-   - Izquierda: `electrorex-logo-light.png`.
-   - Centro: enlaces limpios (`Arquitectura`, `Casos de uso`, `Librerías y SDKs`, `Dashboard`).
-   - Derecha: `Iniciar sesión` + botón verde `#37AD6B` **`Comenzar`**.
-2. **Hero Editorial Asimétrico (2 columnas):**
-   - **Columna Izquierda:**
-     - Titular grande limpio (`text-5xl / 6xl`, peso `500/600`, tracking apretado): *"Tu Hardware Firmando en Solana."*
-     - Franja destacada en blanco: **"Cada microcontrolador con su propia wallet en el RPC."**
-     - Descripción breve + 2 botones: **`Comenzar →`** (`#111814` texto blanco) y **`Librerías y SDKs`** (outline limpio).
-   - **Columna Derecha:**
-     - **Pieza visual protagonista** definida en el Plan de Assets abajo (dinosaurio electrónico con trazas PCB y marco escáner limpio).
-3. **Ticker Bar Inferior Fijo/Anclado (Verde Electrorex `#37AD6B` con texto mono `#0D1912`):**
-   - Muestra en tiempo real actividad de Devnet y flota:
-     `ESP8266-P1 ONLINE · nadevrix/S1/P1 · COCACOLA 2 BS · SOLANA DEVNET · TX 5xK9...mP3q`
-
-### B. Panel de Control (`/dashboard`) — Minimalista Institucional
-- **Cero ruido visual:** sin botones de `Select Wallet`, sin botones de `"Demo Rápida"` ni `"Simular"`, sin píldoras de colores amontonadas.
-- **Navegación lateral limpia:** `Servidores` | `API Keys` | `Transacciones RPC` | `Webhooks` | `SDK ESP8266`.
-- **Flujo jerárquico claro:**
-  1. **Servidores (`/dashboard`):** lista limpia de servidores + botón **`+ Crear Servidor`**.
-  2. **Dentro del Servidor (`/dashboard/servers/[id]`):** muestra su `server_key` y la sección **"Microcontroladores"** con el botón **`+ Crear Microcontrolador`** (al crearlo se genera su wallet única en Solana Devnet).
-  3. **Detalle del Microcontrolador (`/dashboard/devices/[id]`):** ruta `<user>/<server>/<device>`, wallet pública + enlace a Solana Explorer, catálogo libre, retiros (ingresando dirección destino Solana), código `.ino` personalizado + descarga de `Electrorex-ESP8266.zip`, e historial real del RPC.
-  4. **API Keys (`/dashboard/api-keys`):** crear, nombrar, copiar (1 vez) y revocar llaves `erx_live_...` para sistemas externos.
-
----
-
-## 4. Plan y Catálogo de Assets Visuales (`docs/assets/`)
-
-> **Regla:** Cada imagen tiene un espacio exacto en la interfaz y respeta la paleta `#F3F4F2` + `#2CA866` + `#19724F` + `#111814`.
-
-| ID | Archivo | Qué muestra | Dónde entra en la UI |
-| :--- | :--- | :--- | :--- |
-| **Asset 1 (Hero Principal)** | [asset-hero-electrorex.png](./assets/asset-hero-electrorex.png) | Busto robótico T-Rex verde esmeralda y carbón con trazas PCB y marco escáner blanco sobre `#F3F4F2`. | **Hero derecho de la Landing (`/`)** |
-| **Asset 2 (Flujo Hardware → Solana)** | [asset-flow-esp8266.png](./assets/asset-flow-esp8266.png) | Placa **`ESP8266`** conectada por trazos verdes hacia nube y bloque Solana sobre `#F3F4F2`. | **Sección "¿Cómo funciona?" en `/`** |
-| **Asset 3a (Caso Vending)** | [asset-case-vending.png](./assets/asset-case-vending.png) | Dispensador inteligente minimalista con barra LED verde y pulso QR. | **Casos de uso en `/` y selector `/demo`** |
-| **Asset 3b (Caso Agro/Sensor)** | [asset-case-cow.png](./assets/asset-case-cow.png) | Vaca geométrica con collar IoT verde emitiendo señal hacia la nube. | **Casos de uso en `/` y selector `/demo`** |
-| **Asset 4 (Micro-animación de Marca)** | Código CSS/SVG con [electrorex-emblem.png](./assets/electrorex-emblem.png) | Pulso de circuito verde o rotación suave durante confirmaciones `TX_PENDING` → `TX_CONFIRMED`. | **Checkout, Simulador `/demo` y Dashboard** |
+| **1. Hero Principal (`asset-hero-electrorex.png`)** | Identidad Electrorex renovada: núcleo de hardware criptográfico / emblema Electrorex con trazas PCB limpias sobre `#F3F4F2`, comunicando **"Wallets y Contratos en Arbitrum para Electrónica Física"**. | Columna derecha del Hero (`/`) |
+| **2. Diagrama de Arquitectura (`asset-flow-hardware-arbitrum.png`)** | Microcontrolador (`ESP32` / `ESP8266`) → Nube Electrorex (Gateway + Relayer `0 ETH`) → Bloque **Arbitrum**, en perspectiva isométrica limpia sin texto ilegible dentro de la imagen. | Sección "¿Cómo funciona?" (`/`) |
+| **3. Caso A (`asset-case-vending-machine.png`)** | **Máquinas Autónomas y Monederos Físicos:** Máquina expendedora / dispensador inteligente enviando ventas físicas verificadas en Arbitrum (auditoría inmutable en tiempo real + API/Webhook para el ERP del cliente). | Tarjeta Caso de Uso 1 (`/`) |
+| **4. Caso B (`asset-case-industrial-node.png`)** | **Telemetría, Energía e Industria:** Estación/nodo industrial IoT con sensores enviando lecturas diarias certificadas y ejecutando Smart Contracts propios en Arbitrum con `0 ETH` en la placa. | Tarjeta Caso de Uso 2 (`/`) |
