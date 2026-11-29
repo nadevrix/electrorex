@@ -1,16 +1,18 @@
 {
   "name": "electrorex-monorepo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Electrorex — Hardware-to-Solana WaaS & Web3 Billing Platform",
+  "description": "Electrorex v2 — Open Source Hardware-to-Arbitrum WaaS, Decentralized Data & Contract Execution",
   "scripts": {
     "dev:gateway": "pnpm --filter @electrorex/gateway dev",
     "dev:web": "pnpm --filter @electrorex/web dev",
-    "build": "pnpm --filter @electrorex/sdk build && pnpm --filter @electrorex/gateway build && pnpm --filter @electrorex/web build",
+    "build": "pnpm --filter @electrorex/sdk build && pnpm --filter @electrorex/contracts build && pnpm --filter @electrorex/gateway build && pnpm --filter @electrorex/web build",
+    "build:contracts": "pnpm --filter @electrorex/contracts build",
     "build:sdk": "pnpm --filter @electrorex/sdk build",
-    "build:web": "pnpm --filter @electrorex/web build",
     "build:gateway": "pnpm --filter @electrorex/gateway build",
-    "test:rust": "cargo test --manifest-path programs/electrorex/Cargo.toml",
+    "build:web": "pnpm --filter @electrorex/web build",
+    "test:contracts": "pnpm --filter @electrorex/contracts test",
+    "test:gateway": "pnpm --filter @electrorex/gateway test",
     "test:e2e": "node scripts/e2e-test.mjs"
   }
 }

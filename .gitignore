@@ -1,9 +1,8 @@
-# Secrets & Wallets (NEVER commit private keys or deployer JSONs)
+# Secrets & Wallets (NEVER commit private keys or API keys)
 .secrets/
 .data/
 **/*keypair*.json
 **/*-wallet.json
-**/devnet-deployer.json
 .env
 .env.*
 !.env.example
@@ -19,15 +18,16 @@ out/
 coverage/
 *.tsbuildinfo
 
+# Smart Contracts (Hardhat / Foundry)
+contracts/cache/
+contracts/artifacts/
+contracts/out/
+contracts/typechain-types/
+contracts/ignition/deployments/
+
 # Python
 __pycache__/
 *.py[cod]
-
-# Rust / Anchor / Solana
-target/
-.anchor/
-test-ledger/
-**/*.rs.bk
 
 # OS / Logs
 .DS_Store

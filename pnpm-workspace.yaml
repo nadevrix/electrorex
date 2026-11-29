@@ -1,29 +1,10 @@
 packages:
   - "apps/*"
   - "packages/*"
-  - "programs/*"
-
-allowBuilds:
-  '@serialport/bindings-cpp': true
-  '@stellar/stellar-sdk': true
-  bigint-buffer: true
-  blake-hash: true
-  bufferutil: true
-  esbuild: true
-  protobufjs: true
-  tiny-secp256k1: true
-  usb: true
-  utf-8-validate: true
+  - "contracts"
 
 onlyBuiltDependencies:
   - "@serialport/bindings-cpp"
-  - "@stellar/stellar-sdk"
-  - bigint-buffer
-  - blake-hash
-  - bufferutil
-  - esbuild
-  - protobufjs
-  - sharp
-  - tiny-secp256k1
-  - usb
-  - utf-8-validate
+  - "esbuild"
+  - "sharp"
+  - "utf-8-validate"
