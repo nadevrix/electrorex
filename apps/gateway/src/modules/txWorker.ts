@@ -78,9 +78,15 @@ export class TxWorker {
     try {
       for (let i = 0; i < batchSize; i++) {
         const { rows } = await this.db.query<{ id: string }>(
-          `SELECT id FROM events
-           WHERE status = 'QUEUED' AND next_retry_at <= now()
-           ORDER BY created_at ASC
+          `SELECT e.id FROM events e
+           WHERE e.status = 'QUEUED' AND e.next_retry_at <= now()
+             AND NOT EXISTS (
+               SELECT 1 FROM events prev
+               WHERE prev.device_id = e.device_id
+                 AND prev.status = 'QUEUED'
+                 AND prev.nonce < e.nonce
+             )
+           ORDER BY e.created_at ASC
            LIMIT 1`
         );
         const row = rows[0];

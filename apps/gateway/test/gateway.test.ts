@@ -394,8 +394,17 @@ class InMemoryDb implements DbClient {
         rowCount: 1,
       };
     }
-    if (sql.startsWith("SELECT id FROM events WHERE status = 'QUEUED'")) {
-      const queued = this.events.filter((e) => e.status === "QUEUED");
+    if (sql.startsWith("SELECT e.id FROM events e WHERE e.status = 'QUEUED'")) {
+      const queued = this.events.filter((e) => {
+        if (e.status !== "QUEUED") return false;
+        const hasEarlier = this.events.some(
+          (prev) =>
+            prev.device_id === e.device_id &&
+            prev.status === "QUEUED" &&
+            Number(prev.nonce) < Number(e.nonce)
+        );
+        return !hasEarlier;
+      });
       return { rows: queued.slice(0, 1).map((e) => ({ id: e.id })) as T[], rowCount: queued.length };
     }
     if (sql.startsWith("UPDATE events SET status = $1, tx_hash = $2")) {
