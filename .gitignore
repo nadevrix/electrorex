@@ -1,0 +1,34 @@
+# Secrets & Wallets (NEVER commit private keys or deployer JSONs)
+.secrets/
+.data/
+**/*keypair*.json
+**/*-wallet.json
+**/devnet-deployer.json
+.env
+.env.*
+!.env.example
+
+# Dependencies & Build Outputs
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Rust / Anchor / Solana
+target/
+.anchor/
+test-ledger/
+**/*.rs.bk
+
+# OS / Logs
+.DS_Store
+*.log

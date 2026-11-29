@@ -1,0 +1,1648 @@
+{
+  "address": "27ujw8mnSokksbNTHzNpViYdNw4BzFyS6zzzrT4D1mNv",
+  "metadata": {
+    "name": "electrorex",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Electrorex Hardware-to-Solana WaaS and Web3 Billing Program"
+  },
+  "instructions": [
+    {
+      "name": "confirm_fulfillment",
+      "docs": [
+        "Signed by `device_wallet` to attest on-chain that a paid order was physically fulfilled."
+      ],
+      "discriminator": [
+        201,
+        44,
+        92,
+        217,
+        80,
+        106,
+        46,
+        155
+      ],
+      "accounts": [
+        {
+          "name": "device_wallet",
+          "signer": true,
+          "relations": [
+            "device"
+          ]
+        },
+        {
+          "name": "device",
+          "relations": [
+            "receipt"
+          ]
+        },
+        {
+          "name": "receipt",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "execute_payment_sol",
+      "docs": [
+        "Pays for a catalog item in native SOL, splitting platform fee and locking net in `sol_vault`."
+      ],
+      "discriminator": [
+        237,
+        200,
+        30,
+        159,
+        29,
+        255,
+        1,
+        242
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "device",
+          "writable": true,
+          "relations": [
+            "item"
+          ]
+        },
+        {
+          "name": "item",
+          "writable": true
+        },
+        {
+          "name": "sol_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "device"
+              }
+            ]
+          }
+        },
+        {
+          "name": "treasury",
+          "writable": true
+        },
+        {
+          "name": "receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  101,
+                  105,
+                  112,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "device"
+              },
+              {
+                "kind": "arg",
+                "path": "order_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "order_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "qty",
+          "type": "u64"
+        },
+        {
+          "name": "expires_ts",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "execute_payment_spl",
+      "docs": [
+        "Pays for a catalog item in SPL Token (e.g., Devnet USDC), splitting fee and locking net in `device_vault_ata`."
+      ],
+      "discriminator": [
+        230,
+        8,
+        244,
+        147,
+        253,
+        106,
+        68,
+        80
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "device",
+          "writable": true,
+          "relations": [
+            "item"
+          ]
+        },
+        {
+          "name": "item",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "buyer_ata",
+          "writable": true
+        },
+        {
+          "name": "device_vault_ata",
+          "writable": true
+        },
+        {
+          "name": "treasury_ata",
+          "writable": true
+        },
+        {
+          "name": "receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  101,
+                  105,
+                  112,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "device"
+              },
+              {
+                "kind": "arg",
+                "path": "order_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "order_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "qty",
+          "type": "u64"
+        },
+        {
+          "name": "expires_ts",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "initialize_platform",
+      "docs": [
+        "Initializes the global Electrorex platform config (treasury and fee bps)."
+      ],
+      "discriminator": [
+        119,
+        201,
+        101,
+        45,
+        75,
+        122,
+        89,
+        3
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "treasury"
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "fee_bps",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "register_device",
+      "docs": [
+        "Registers a microcontroller (`P1`) with its unique Solana `device_wallet` and policies."
+      ],
+      "discriminator": [
+        210,
+        151,
+        56,
+        68,
+        22,
+        158,
+        90,
+        193
+      ],
+      "accounts": [
+        {
+          "name": "owner_authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "device",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  118,
+                  105,
+                  99,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner_authority"
+              },
+              {
+                "kind": "arg",
+                "path": "device_id_hash"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "device_id_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "route",
+          "type": "string"
+        },
+        {
+          "name": "device_wallet",
+          "type": "pubkey"
+        },
+        {
+          "name": "payout_destination",
+          "type": "pubkey"
+        },
+        {
+          "name": "max_daily_tx",
+          "type": "u32"
+        }
+      ]
+    },
+    {
+      "name": "set_device_policy",
+      "docs": [
+        "Updates Kill Switch (`is_active`), daily cap, or payout destination (owner only)."
+      ],
+      "discriminator": [
+        178,
+        187,
+        248,
+        106,
+        155,
+        111,
+        213,
+        103
+      ],
+      "accounts": [
+        {
+          "name": "owner_authority",
+          "signer": true,
+          "relations": [
+            "device"
+          ]
+        },
+        {
+          "name": "device",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "is_active",
+          "type": "bool"
+        },
+        {
+          "name": "max_daily_tx",
+          "type": "u32"
+        },
+        {
+          "name": "payout_destination",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "sign_device_event",
+      "docs": [
+        "Signed by the device's unique `device_wallet` (0 SOL) to record a physical cash sale or sensor event."
+      ],
+      "discriminator": [
+        118,
+        165,
+        139,
+        27,
+        74,
+        225,
+        75,
+        114
+      ],
+      "accounts": [
+        {
+          "name": "device_wallet",
+          "signer": true,
+          "relations": [
+            "device"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "device",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": "u8"
+        },
+        {
+          "name": "item_code",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "payload_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "nonce",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "sweep_sol",
+      "docs": [
+        "Automated/API SOL sweep to the pre-authorized `payout_destination` only."
+      ],
+      "discriminator": [
+        48,
+        81,
+        27,
+        227,
+        28,
+        145,
+        224,
+        204
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "device"
+        },
+        {
+          "name": "sol_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "device"
+              }
+            ]
+          }
+        },
+        {
+          "name": "destination",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "sweep_spl",
+      "docs": [
+        "Automated/API SPL Token sweep strictly to `device.payout_destination`."
+      ],
+      "discriminator": [
+        142,
+        125,
+        137,
+        44,
+        56,
+        70,
+        110,
+        130
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "device"
+        },
+        {
+          "name": "device_vault_ata",
+          "writable": true
+        },
+        {
+          "name": "destination_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "upsert_item",
+      "docs": [
+        "Creates or updates a catalog item/SKU (`\"refresco\"`, `\"vaca-042\"`) bound to a device."
+      ],
+      "discriminator": [
+        162,
+        170,
+        209,
+        51,
+        242,
+        20,
+        147,
+        84
+      ],
+      "accounts": [
+        {
+          "name": "owner_authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "device"
+          ]
+        },
+        {
+          "name": "device"
+        },
+        {
+          "name": "item",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  116,
+                  101,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "device"
+              },
+              {
+                "kind": "arg",
+                "path": "sku_hash"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "sku_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "sku",
+          "type": "string"
+        },
+        {
+          "name": "currency_mint",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "price_amount",
+          "type": "u64"
+        },
+        {
+          "name": "is_active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "withdraw_sol",
+      "docs": [
+        "Direct SOL withdrawal by `owner_authority` to any chosen destination."
+      ],
+      "discriminator": [
+        145,
+        131,
+        74,
+        136,
+        65,
+        137,
+        42,
+        38
+      ],
+      "accounts": [
+        {
+          "name": "owner_authority",
+          "signer": true,
+          "relations": [
+            "device"
+          ]
+        },
+        {
+          "name": "device"
+        },
+        {
+          "name": "sol_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "device"
+              }
+            ]
+          }
+        },
+        {
+          "name": "destination",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "withdraw_spl",
+      "docs": [
+        "Direct SPL Token withdrawal by `owner_authority`."
+      ],
+      "discriminator": [
+        181,
+        154,
+        94,
+        86,
+        62,
+        115,
+        6,
+        186
+      ],
+      "accounts": [
+        {
+          "name": "owner_authority",
+          "signer": true,
+          "relations": [
+            "device"
+          ]
+        },
+        {
+          "name": "device"
+        },
+        {
+          "name": "device_vault_ata",
+          "writable": true
+        },
+        {
+          "name": "destination_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "CatalogItemAccount",
+      "discriminator": [
+        208,
+        77,
+        243,
+        222,
+        166,
+        64,
+        92,
+        104
+      ]
+    },
+    {
+      "name": "DeviceAccount",
+      "discriminator": [
+        103,
+        244,
+        245,
+        87,
+        0,
+        208,
+        80,
+        103
+      ]
+    },
+    {
+      "name": "PaymentReceipt",
+      "discriminator": [
+        168,
+        198,
+        209,
+        4,
+        60,
+        235,
+        126,
+        109
+      ]
+    },
+    {
+      "name": "PlatformConfig",
+      "discriminator": [
+        160,
+        78,
+        128,
+        0,
+        248,
+        83,
+        230,
+        160
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "DeviceEventSigned",
+      "discriminator": [
+        220,
+        117,
+        45,
+        134,
+        4,
+        28,
+        75,
+        44
+      ]
+    },
+    {
+      "name": "DevicePolicyUpdated",
+      "discriminator": [
+        14,
+        111,
+        47,
+        161,
+        214,
+        5,
+        122,
+        81
+      ]
+    },
+    {
+      "name": "DeviceRegistered",
+      "discriminator": [
+        221,
+        90,
+        2,
+        153,
+        72,
+        98,
+        71,
+        181
+      ]
+    },
+    {
+      "name": "FundsWithdrawn",
+      "discriminator": [
+        56,
+        130,
+        230,
+        154,
+        35,
+        92,
+        11,
+        118
+      ]
+    },
+    {
+      "name": "ItemUpserted",
+      "discriminator": [
+        198,
+        165,
+        228,
+        216,
+        51,
+        170,
+        73,
+        109
+      ]
+    },
+    {
+      "name": "OrderFulfilled",
+      "discriminator": [
+        164,
+        164,
+        123,
+        194,
+        209,
+        112,
+        40,
+        63
+      ]
+    },
+    {
+      "name": "PaymentExecuted",
+      "discriminator": [
+        153,
+        165,
+        141,
+        18,
+        246,
+        20,
+        204,
+        227
+      ]
+    },
+    {
+      "name": "PlatformInitialized",
+      "discriminator": [
+        16,
+        222,
+        212,
+        5,
+        213,
+        140,
+        112,
+        162
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "RouteTooLong",
+      "msg": "Device route exceeds maximum length of 64 bytes"
+    },
+    {
+      "code": 6001,
+      "name": "SkuTooLong",
+      "msg": "SKU or item code exceeds maximum length of 32 bytes"
+    },
+    {
+      "code": 6002,
+      "name": "FeeTooHigh",
+      "msg": "Platform fee basis points exceed maximum allowed (1000 bps)"
+    },
+    {
+      "code": 6003,
+      "name": "PlatformPaused",
+      "msg": "Platform is currently paused"
+    },
+    {
+      "code": 6004,
+      "name": "DeviceInactive",
+      "msg": "Device is paused by Kill Switch"
+    },
+    {
+      "code": 6005,
+      "name": "DailyLimitExceeded",
+      "msg": "Device daily transaction hard cap exceeded"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidNonce",
+      "msg": "Invalid non-monotonic device nonce"
+    },
+    {
+      "code": 6007,
+      "name": "UnauthorizedOwner",
+      "msg": "Caller is not authorized as device owner"
+    },
+    {
+      "code": 6008,
+      "name": "UnauthorizedDevice",
+      "msg": "Caller is not authorized as device signer"
+    },
+    {
+      "code": 6009,
+      "name": "UnauthorizedAdmin",
+      "msg": "Caller is not authorized for platform sweep/admin"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidPayoutDestination",
+      "msg": "Sweep destination must match pre-authorized payout_destination"
+    },
+    {
+      "code": 6011,
+      "name": "CurrencyMismatch",
+      "msg": "Item currency does not match payment instruction"
+    },
+    {
+      "code": 6012,
+      "name": "ItemInactive",
+      "msg": "Catalog item is currently inactive"
+    },
+    {
+      "code": 6013,
+      "name": "InvalidQuantity",
+      "msg": "Quantity must be greater than zero"
+    },
+    {
+      "code": 6014,
+      "name": "ZeroAmount",
+      "msg": "Amount must be greater than zero"
+    },
+    {
+      "code": 6015,
+      "name": "InsufficientVaultBalance",
+      "msg": "Insufficient vault balance for withdrawal"
+    },
+    {
+      "code": 6016,
+      "name": "RentViolation",
+      "msg": "Resulting vault balance would violate rent-exemption minimum"
+    },
+    {
+      "code": 6017,
+      "name": "ReceiptAlreadyFulfilled",
+      "msg": "Payment receipt has already been fulfilled"
+    },
+    {
+      "code": 6018,
+      "name": "ArithmeticOverflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "CatalogItemAccount",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "sku_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "sku",
+            "type": "string"
+          },
+          {
+            "name": "currency_mint",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "price_amount",
+            "type": "u64"
+          },
+          {
+            "name": "sales_count",
+            "type": "u64"
+          },
+          {
+            "name": "last_state_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "last_updated_ts",
+            "type": "i64"
+          },
+          {
+            "name": "is_active",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DeviceAccount",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "device_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "payout_destination",
+            "type": "pubkey"
+          },
+          {
+            "name": "device_id_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "route",
+            "type": "string"
+          },
+          {
+            "name": "is_active",
+            "type": "bool"
+          },
+          {
+            "name": "max_daily_tx",
+            "type": "u32"
+          },
+          {
+            "name": "daily_tx_count",
+            "type": "u32"
+          },
+          {
+            "name": "last_reset_ts",
+            "type": "i64"
+          },
+          {
+            "name": "device_nonce",
+            "type": "u64"
+          },
+          {
+            "name": "total_cash_sales",
+            "type": "u64"
+          },
+          {
+            "name": "cash_tx_count",
+            "type": "u64"
+          },
+          {
+            "name": "total_crypto_volume",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DeviceEventSigned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "device_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "item_code",
+            "type": "string"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "payload_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DevicePolicyUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "is_active",
+            "type": "bool"
+          },
+          {
+            "name": "max_daily_tx",
+            "type": "u32"
+          },
+          {
+            "name": "payout_destination",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DeviceRegistered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "device_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "payout_destination",
+            "type": "pubkey"
+          },
+          {
+            "name": "route",
+            "type": "string"
+          },
+          {
+            "name": "max_daily_tx",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FundsWithdrawn",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "destination",
+            "type": "pubkey"
+          },
+          {
+            "name": "currency_mint",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "is_sweep",
+            "type": "bool"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ItemUpserted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "item",
+            "type": "pubkey"
+          },
+          {
+            "name": "sku",
+            "type": "string"
+          },
+          {
+            "name": "currency_mint",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "price_amount",
+            "type": "u64"
+          },
+          {
+            "name": "is_active",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OrderFulfilled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "order_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "device_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PaymentExecuted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "order_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "device_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "payer",
+            "type": "pubkey"
+          },
+          {
+            "name": "sku",
+            "type": "string"
+          },
+          {
+            "name": "currency_mint",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "qty",
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "fee",
+            "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PaymentReceipt",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "order_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "payer",
+            "type": "pubkey"
+          },
+          {
+            "name": "device",
+            "type": "pubkey"
+          },
+          {
+            "name": "sku",
+            "type": "string"
+          },
+          {
+            "name": "currency_mint",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "amount_paid",
+            "type": "u64"
+          },
+          {
+            "name": "fee_paid",
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "created_ts",
+            "type": "i64"
+          },
+          {
+            "name": "expires_ts",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlatformConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "treasury",
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "is_paused",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlatformInitialized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "treasury",
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    }
+  ]
+}

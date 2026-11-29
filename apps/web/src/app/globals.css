@@ -1,0 +1,224 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f3f4f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eaece8;
+  --text-primary: #111814;
+  --text-secondary: #4a5d53;
+  --rex-green: #2ca866;
+  --rex-green-bright: #37ad6b;
+  --rex-green-deep: #19724f;
+  --rex-mint: #d9efe2;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Visually hidden live announcer utility */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Accessible error presentation paired with :user-invalid */
+.field-error-msg {
+  display: none;
+  color: #dc2626;
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
+  outline: 2px solid #dc2626;
+  outline-offset: 1px;
+}
+
+:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) ~ .field-error-msg {
+  display: block;
+}
+
+/* Institutional bottom ticker marquee */
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker-scroll 28s linear infinite;
+}
+
+.ticker-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
+  }
+}
+
+/* Responsive data table using container queries (modern-web-guidance) */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(460px, 70vh);
+  container-type: inline-size;
+}
+
+.rex-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.rex-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: var(--bg-surface);
+}
+
+.rex-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background-color: var(--bg-surface);
+  font-weight: 500;
+}
+
+@container (width < 600px) {
+  .rex-table,
+  .rex-table thead,
+  .rex-table tbody,
+  .rex-table tr,
+  .rex-table th,
+  .rex-table td {
+    display: block;
+  }
+
+  .rex-table thead {
+    display: none;
+  }
+
+  .rex-table tr {
+    margin-block-end: 0.85rem;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    background-color: var(--bg-canvas);
+  }
+
+  .rex-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background-color: var(--bg-canvas);
+    padding-bottom: 0.35rem;
+    font-weight: 600;
+  }
+
+  .rex-table td {
+    padding-block: 0.2rem;
+  }
+
+  .rex-table td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+}
+
+/* Accessible horizontal tabs (modern-web-guidance: tabs) */
+.rex-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid rgba(17, 24, 20, 0.08);
+}
+
+.rex-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.rex-tab {
+  position: relative;
+  flex: none;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rex-tab:hover {
+  color: var(--text-primary);
+}
+
+.rex-tab[aria-selected="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.rex-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--rex-green);
+}
+
+/* Accessible native switch with clean fallback (modern-web-guidance: switch) */
+.rex-switch {
+  accent-color: var(--rex-green);
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.rex-switch:focus-visible {
+  outline: 3px solid var(--rex-green-deep);
+  outline-offset: 3px;
+}
+
+/* Copy confirmation status bubble (modern-web-guidance: copy-button) */
+.rex-copy-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rex-copy-tip {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--rex-green-deep);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.rex-copy-tip[data-visible="true"] {
+  opacity: 1;
+}
