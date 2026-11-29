@@ -24,6 +24,8 @@ services:
         value: https://sepolia-rollup.arbitrum.io/rpc
       - key: ARBITRUM_ONE_RPC_URL
         value: https://arb1.arbitrum.io/rpc
+      - key: ELECTROREX_REGISTRY_SEPOLIA
+        value: 0xd5acc458ebce052339491ef8f4c86e41897a02e0
       - key: ELECTROREX_REGISTRY_ADDRESS
         sync: false
       - key: RELAYER_PRIVATE_KEY

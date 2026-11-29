@@ -48,9 +48,10 @@ En Solidity, escribir en `storage` cuesta mucho más que emitir `event` logs. Po
 - `uint64 nonce` — Contador monótono anti-replay on-chain.
 - `bool isActive` — Kill Switch on-chain.
 
-### Funciones Principales
-1. `registerDevice(bytes32 routeHash, address owner, address deviceWallet)` — Puede ejecutarse *on-demand* o con firma de autorización EIP-712 del `owner`.
-2. `recordEventWithSig(...)` — Verifica firma `EIP-712` de `deviceWallet`, incrementa `nonce` y emite el log indexable:
+### Funciones Principales (`contracts/src/ElectrorexRegistry.sol`)
+1. `registerDevice(bytes32 routeHash, string route, address deviceWallet)` y `registerDeviceWithSig(...)` — Registro explícito o autorizado vía `EIP-712` del `Owner`.
+2. `bootstrapAndRecordEventWithSig(...)` — Registro *lazy* (`$0` al crear el `SP` en la web) + primer evento en una sola transacción pagada por el `Relayer`.
+3. `recordEventWithSig(...)` — Verifica firma `EIP-712` de `deviceWallet`, incrementa `nonce` y emite el log indexable:
    ```solidity
    event DeviceDataRecorded(
        bytes32 indexed routeHash,
@@ -63,5 +64,13 @@ En Solidity, escribir en `storage` cuesta mucho más que emitir `event` logs. Po
        uint64 nonce
    );
    ```
-3. `setDevicePolicy(bytes32 routeHash, bool isActive, address newDeviceWallet)` — Solo `owner`.
-4. `executeDelegatedCall(...)` — Ejecución controlada hacia contratos externos autorizados en `whitelist` por el `owner` (para integraciones con contratos propios del cliente).
+4. `setDevicePolicy(...)` / `setContractWhitelist(...)` (y variantes `*WithSig`) — Solo `owner`: Kill Switch (`isActive`), rotación de `deviceWallet` y autorización explícita de contratos externos.
+5. `executeContractIntentWithSig(...)` — Ejecución controlada hacia contratos externos autorizados en `whitelist` por el `owner`, protegida con `nonReentrant`.
+
+---
+
+## 5. Despliegues Verificados
+
+| Red | Chain ID | Contrato `ElectrorexRegistry` | Relayer Testnet | Explorador |
+| :--- | :--- | :--- | :--- | :--- |
+| **Arbitrum Sepolia** | `421614` | `0xd5acc458ebce052339491ef8f4c86e41897a02e0` | `0xfadd71bE794B5e2ee051e1291E1b3Bce80Fd0bCe` | [Ver en Sepolia Arbiscan](https://sepolia.arbiscan.io/address/0xd5acc458ebce052339491ef8f4c86e41897a02e0) |
