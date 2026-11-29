@@ -10,17 +10,64 @@
   --rex-green-bright: #37ad6b;
   --rex-green-deep: #19724f;
   --rex-mint: #d9efe2;
+  --target-size: 24px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
 }
 
 html,
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+img,
+video {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+:where(
+  button,
+  select,
+  textarea,
+  input:not([type="checkbox"], [type="radio"]),
+  [role="button"],
+  nav a,
+  label:has(input[type="checkbox"], input[type="radio"])
+) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+
+:where([role="button"], nav a, label:has(input[type="checkbox"], input[type="radio"])) {
+  display: inline-flex;
+  align-items: center;
 }
 
 .font-mono {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 /* Visually hidden live announcer utility */
@@ -79,11 +126,24 @@ body {
   }
 }
 
-/* Responsive data table using container queries (modern-web-guidance) */
+/* Single-line address truncation keeping trailing characters visible */
+.rex-addr {
+  display: inline-flex;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.rex-addr > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Responsive data table using container queries (modern-web-guidance: responsive-table) */
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
-  max-block-size: min(460px, 70vh);
+  max-block-size: min(480px, 70vh);
   container-type: inline-size;
 }
 
@@ -139,7 +199,7 @@ body {
   }
 
   .rex-table td {
-    padding-block: 0.2rem;
+    padding-block: 0.25rem;
   }
 
   .rex-table td::before {
@@ -155,6 +215,7 @@ body {
   flex-wrap: nowrap;
   gap: 0.25rem;
   overflow-x: auto;
+  scroll-snap-type: inline proximity;
   scrollbar-width: none;
   border-bottom: 1px solid rgba(17, 24, 20, 0.08);
 }
@@ -166,8 +227,9 @@ body {
 .rex-tab {
   position: relative;
   flex: none;
+  scroll-snap-align: start;
   padding: 0.65rem 0.9rem;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--text-secondary);
   cursor: pointer;
@@ -190,7 +252,7 @@ body {
   border-block-end: 3px solid var(--rex-green);
 }
 
-/* Accessible native switch with clean fallback (modern-web-guidance: switch) */
+/* Accessible native switch with clean fallback */
 .rex-switch {
   accent-color: var(--rex-green);
   inline-size: 1.15rem;
@@ -204,7 +266,7 @@ body {
   outline-offset: 3px;
 }
 
-/* Copy confirmation status bubble (modern-web-guidance: copy-button) */
+/* Copy confirmation status bubble */
 .rex-copy-wrap {
   display: inline-flex;
   align-items: center;

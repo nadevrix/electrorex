@@ -5,20 +5,22 @@ import { GATEWAY_URL } from "@/lib/api";
 
 interface TickerEvent {
   route: string;
+  chain: string;
+  action: string;
   eventType: string;
   sku: string | null;
   amountText?: string;
   currency?: string;
+  status?: string;
   txShort: string | null;
 }
 
 const DEFAULT_ITEMS = [
-  "SOLANA DEVNET · 27ujw8...D1mNv",
-  "WALLET ÚNICA POR MICROCONTROLADOR (SP)",
+  "ARBITRUM EVM · WALLETS 0x GRATIS ($0.00)",
+  "0 ETH EN MICROCONTROLADORES (RELAYER)",
+  "ESP8266 · ESP32 · ARDUINO · RASPBERRY PI",
   "APIS Y WEBHOOKS AISLADOS POR SERVIDOR",
-  "0 SOL EN HARDWARE (FEE PAYER)",
-  "ESP8266 · ESP32 · ARDUINO · RASPBERRY PI · LINUX",
-  "FACTURACIÓN LIBRE (BS / USD / SOL)",
+  "RECORD_DATA + CALL_CONTRACT + CMD/ACK",
 ];
 
 export function LiveTicker() {
@@ -31,32 +33,36 @@ export function LiveTicker() {
         const res = await fetch(`${GATEWAY_URL}/v1/ticker`);
         if (!res.ok) return;
         const data = (await res.json()) as {
-          programId?: string;
+          chainName?: string;
+          registryAddress?: string | null;
           devicesOnline?: number;
           devicesTotal?: number;
           recent?: TickerEvent[];
         };
         if (!active) return;
 
+        const registryShort = data.registryAddress
+          ? `${data.registryAddress.slice(0, 6)}...${data.registryAddress.slice(-4)}`
+          : "EIP-712 LISTO";
         const next: string[] = [
-          `SOLANA DEVNET · ${data.programId?.slice(0, 6)}...${data.programId?.slice(-4)}`,
-          `NODOS REGISTRADOS · ${data.devicesTotal ?? 0} (${data.devicesOnline ?? 0} ONLINE)`,
+          `${(data.chainName ?? "ARBITRUM SEPOLIA").toUpperCase()} · ${registryShort}`,
+          `NODOS SP · ${data.devicesTotal ?? 0} REGISTRADOS (${data.devicesOnline ?? 0} ONLINE)`,
         ];
+
         if (data.recent && data.recent.length > 0) {
           for (const ev of data.recent) {
             const detail = ev.sku
               ? `${ev.sku} ${ev.amountText ?? ""} ${ev.currency ?? ""}`.trim()
-              : ev.eventType;
-            next.push(
-              `${ev.route.toUpperCase()} · ${detail} · TX ${ev.txShort ?? "DEVNET"}`
-            );
+              : ev.action;
+            const txPart = ev.txShort ? `TX ${ev.txShort}` : (ev.status ?? "QUEUED");
+            next.push(`${ev.route.toUpperCase()} · ${detail} · ${txPart}`);
           }
           setItems(next);
         } else {
           setItems([...next, ...DEFAULT_ITEMS.slice(1)]);
         }
       } catch {
-        // Keep clean defaults
+        // Keep clean defaults when gateway is offline during build
       }
     };
     void load();
