@@ -62,7 +62,7 @@ class ElectrorexClient:
         event_id: Optional[str] = None,
         secret: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Records a physical sale or free-currency event on Solana Devnet under the server's wallet."""
+        """Records a physical sale or free-currency event for Arbitrum under the device's EVM wallet."""
         return self.sign_event(
             route=route,
             kind="CASH_SALE",

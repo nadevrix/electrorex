@@ -59,13 +59,13 @@ class ElectrorexDevice {
   /// Allows insecure TLS on ESP8266 when testing custom HTTPS hosts (enabled by default for easy MVP).
   void setInsecureTls(bool insecure);
 
-  /// Registers callback executed when an on-chain Solana payment triggers a hardware command.
+  /// Registers callback executed when a remote cloud or on-chain trigger issues a hardware command.
   void onCommand(RexCommandCallback cb);
 
-  /// Polls for pending commands (Wi-Fi) or incoming lines (Serial S1 bridge). Call inside loop().
+  /// Polls for pending commands (Wi-Fi) or incoming lines (Serial bridge). Call inside loop().
   void loop();
 
-  /// Records a physical sale with custom amount & free currency (e.g. "CocaCola", "2", "Bs").
+  /// Records a physical sale with custom amount & free currency/unit (e.g. "slot-1", "5.00", "BOB").
   RexResult recordSale(
       const String& itemCode,
       const String& amountText,
@@ -75,7 +75,7 @@ class ElectrorexDevice {
   /// Backward-compatible numeric overload (amount as integer units).
   RexResult recordSale(const String& itemCode, uint64_t amountUnits, const String& dataJson = "{}");
 
-  /// Signs any custom hardware/sensor event on Solana (`amountText = "0"` for pure telemetry).
+  /// Signs any custom hardware/sensor event on Arbitrum (`amountText = "0"` for pure telemetry).
   RexResult signEvent(
       const String& kind,
       const String& itemCode,

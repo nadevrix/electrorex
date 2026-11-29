@@ -47,7 +47,7 @@ void setup() {
 
   rex.begin(DEVICE_ROUTE, DEVICE_SECRET);
 
-  // Recibe comandos cuando alguien pague en SOL o se envíe una orden al relé
+  // Recibe comandos remotos hacia el actuador físico
   rex.onCommand([](const RexCommand& cmd) {
     digitalWrite(PIN_RELE, HIGH);
     delay(500);
@@ -65,11 +65,11 @@ void loop() {
     coinPulses = 0;
     interrupts();
 
-    // Ejemplo libre: CocaCola a 2 Bs registrado en Solana bajo la Public Key de tu Servidor
+    // Ejemplo libre: registro físico descentralizado en Arbitrum bajo la wallet EVM de este SP
     String payload = "{\"metodo\":\"MONEDA_FISICA\",\"pulsos\":" + String(pulses) + "}";
-    RexResult res = rex.recordSale("CocaCola", "2", "Bs", payload);
+    RexResult res = rex.recordSale("slot-1", "5.00", "BOB", payload);
     if (res.status == RexStatus::TX_CONFIRMED) {
-      Serial.println("Firma RPC OK: " + res.txHash);
+      Serial.println("Arbitrum OK: " + res.txHash);
     } else {
       Serial.println("Error: " + res.errorMessage);
     }

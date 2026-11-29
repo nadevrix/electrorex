@@ -45,7 +45,7 @@ def main() -> None:
                         data=msg.get("data", {}),
                         event_id=msg.get("id"),
                     )
-                    print("[Solana Devnet OK]", res.get("tx_hash"), res.get("explorer_url"))
+                    print("[Arbitrum Bridge OK]", res.get("status"), res.get("tx_hash"), res.get("explorer_url"))
             except Exception as err:
                 print("[Bridge Error]", err)
 

@@ -5,16 +5,16 @@
 ```python
 from electrorex import ElectrorexClient
 
-# 1) Reportar evento/venta desde sensor GPIO o servidor local hacia Solana Devnet
+# 1) Reportar evento físico desde sensor GPIO o servidor local hacia Arbitrum
 hw = ElectrorexClient(base_url="http://localhost:4000", hw_secret="srv_live_TU_SERVER_KEY")
 res = hw.record_sale(
     route="tu_usuario/tu_servidor/sp1",
-    item_code="CocaCola",
-    amount="2",
-    currency="Bs",
+    item_code="slot-1",
+    amount="5.00",
+    currency="BOB",
     data={"origen": "gpio_monedero"}
 )
-print("TX Solana:", res["tx_hash"], res["explorer_url"])
+print("Estado / TX Arbitrum:", res["status"], res.get("tx_hash"), res.get("explorer_url"))
 
 # 2) Consultar eventos RPC de ese Servidor desde tu backend usando API Key
 api = ElectrorexClient(base_url="http://localhost:4000", api_key="erx_live_TU_API_KEY")
