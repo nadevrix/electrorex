@@ -52,3 +52,12 @@ Se eliminan los textos confusos de `"CocaCola · 2 Bs"` y la ilustración plana 
 | **2. Diagrama de Arquitectura (`asset-flow-hardware-arbitrum.png`)** | Microcontrolador (`ESP32` / `ESP8266`) → Nube Electrorex (Gateway + Relayer `0 ETH`) → Bloque **Arbitrum**, en perspectiva isométrica limpia sin texto ilegible dentro de la imagen. | Sección "¿Cómo funciona?" (`/`) |
 | **3. Caso A (`asset-case-vending-machine.png`)** | **Máquinas Autónomas y Monederos Físicos:** Máquina expendedora / dispensador inteligente enviando ventas físicas verificadas en Arbitrum (auditoría inmutable en tiempo real + API/Webhook para el ERP del cliente). | Tarjeta Caso de Uso 1 (`/`) |
 | **4. Caso B (`asset-case-industrial-node.png`)** | **Telemetría, Energía e Industria:** Estación/nodo industrial IoT con sensores enviando lecturas diarias certificadas y ejecutando Smart Contracts propios en Arbitrum con `0 ETH` en la placa. | Tarjeta Caso de Uso 2 (`/`) |
+
+---
+
+## 5. Bloque Público de Fase Testnet y Donaciones Comunitarias (`/`, `/dashboard`)
+
+- Tanto la landing (`/`) como el panel (`/dashboard`) muestran claramente que la etapa inicial opera en **Arbitrum Sepolia (Testnet gratuita `$0`)**.
+- Se expone una tarjeta transparente de **Donaciones Comunitarias** con:
+  - Dirección pública EVM de tesorería comunitaria: `0xD2F6a66422f148B1a48408276D05DDDa603AaCFB` (`break-all`, botón accesible de copia y enlace de verificación en **Arbiscan**).
+  - Desglose mínimo real sin métricas inventadas: `$7/mes` para Gateway 24/7 (`Render Starter` sin suspensión de WebSockets) + reserva `ETH` para el futuro Relayer de **Arbitrum One**.
