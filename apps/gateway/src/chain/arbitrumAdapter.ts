@@ -210,6 +210,16 @@ export class ArbitrumAdapter implements ChainAdapter {
     return privateKeyToAccount(pk as `0x${string}`);
   }
 
+  private async waitConfirmedReceipt(
+    publicClient: ReturnType<ArbitrumAdapter["getPublicClient"]>,
+    txHash: `0x${string}`
+  ): Promise<void> {
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+    if (receipt.status !== "success") {
+      throw new Error(`Transacción revertida on-chain (${txHash})`);
+    }
+  }
+
   public async submitEvent(input: SubmitEventInput): Promise<SubmitEventResult> {
     const chainKey = parseChainKey(input.device.chain);
     const net = CHAIN_CONFIGS[chainKey];
@@ -299,38 +309,49 @@ export class ArbitrumAdapter implements ChainAdapter {
 
     if (input.action === "CALL_CONTRACT" && input.contractCall) {
       if (!registeredOnChain) {
-        if (!platformIsOwner) {
-          throw new Error(
-            "El dispositivo tiene un owner externo; debe registrarse on-chain por su dueño antes de ejecutar contratos."
-          );
-        }
-        const ownerSig = await ownerAcc.signTypedData({
-          domain,
-          types: REGISTRY_EIP712_TYPES,
-          primaryType: "RegisterDevice",
-          message: {
-            routeHash,
-            owner: ownerAddress,
-            deviceWallet: input.device.device_wallet as `0x${string}`,
-            policyNonce: 0n,
-            deadline,
-          },
-        });
-        const regTx = await relayerClient.writeContract({
+        const onChainDevice = (await publicClient.readContract({
           address: registryAddress,
           abi,
-          functionName: "registerDeviceWithSig",
-          args: [
-            routeHash,
-            input.device.route,
-            ownerAddress,
-            input.device.device_wallet as `0x${string}`,
-            deadline,
-            ownerSig,
-          ],
-        });
-        await publicClient.waitForTransactionReceipt({ hash: regTx });
-        registeredOnChain = true;
+          functionName: "devices",
+          args: [routeHash],
+        })) as readonly [`0x${string}`, `0x${string}`, bigint, bigint, boolean, boolean];
+
+        if (onChainDevice[5]) {
+          registeredOnChain = true;
+        } else {
+          if (!platformIsOwner) {
+            throw new Error(
+              "El dispositivo tiene un owner externo; debe registrarse on-chain por su dueño antes de ejecutar contratos."
+            );
+          }
+          const ownerSig = await ownerAcc.signTypedData({
+            domain,
+            types: REGISTRY_EIP712_TYPES,
+            primaryType: "RegisterDevice",
+            message: {
+              routeHash,
+              owner: ownerAddress,
+              deviceWallet: input.device.device_wallet as `0x${string}`,
+              policyNonce: 0n,
+              deadline,
+            },
+          });
+          const regTx = await relayerClient.writeContract({
+            address: registryAddress,
+            abi,
+            functionName: "registerDeviceWithSig",
+            args: [
+              routeHash,
+              input.device.route,
+              ownerAddress,
+              input.device.device_wallet as `0x${string}`,
+              deadline,
+              ownerSig,
+            ],
+          });
+          await this.waitConfirmedReceipt(publicClient, regTx);
+          registeredOnChain = true;
+        }
       }
 
       const whitelisted = (await publicClient.readContract({
@@ -350,7 +371,7 @@ export class ArbitrumAdapter implements ChainAdapter {
           functionName: "setContractWhitelist",
           args: [routeHash, input.contractCall.target, true],
         });
-        await publicClient.waitForTransactionReceipt({ hash: wlTx });
+        await this.waitConfirmedReceipt(publicClient, wlTx);
       }
 
       txHash = await relayerClient.writeContract({
@@ -427,7 +448,7 @@ export class ArbitrumAdapter implements ChainAdapter {
       });
     }
 
-    await publicClient.waitForTransactionReceipt({ hash: txHash });
+    await this.waitConfirmedReceipt(publicClient, txHash);
     return {
       status: "TX_CONFIRMED",
       txHash,
@@ -523,7 +544,7 @@ export class ArbitrumAdapter implements ChainAdapter {
       value,
       gas: gasLimit,
     });
-    await publicClient.waitForTransactionReceipt({ hash: txHash });
+    await this.waitConfirmedReceipt(publicClient, txHash);
 
     return {
       txHash,

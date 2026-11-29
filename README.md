@@ -119,7 +119,7 @@ Copy `.env.example` to `.env` (never commit `.env` or private keys):
 ```bash
 cp .env.example .env
 ```
-To test live transactions on **Arbitrum Sepolia**, deploy `ElectrorexRegistry.sol` (`pnpm --filter @electrorex/contracts deploy:sepolia`) and set `ELECTROREX_REGISTRY_ADDRESS` + `RELAYER_PRIVATE_KEY`. Without live RPC credentials, the gateway still signs valid `EIP-712` payloads locally (`OFFCHAIN_SIGNED`).
+To test live transactions on **Arbitrum Sepolia** (Chain ID `421614`), you can point `ELECTROREX_REGISTRY_SEPOLIA` at the official deployed contract [`0xd5acc458ebce052339491ef8f4c86e41897a02e0`](https://sepolia.arbiscan.io/address/0xd5acc458ebce052339491ef8f4c86e41897a02e0) (or deploy your own via `pnpm --filter @electrorex/contracts deploy:sepolia`) and set `RELAYER_PRIVATE_KEY`. Without live RPC credentials, the gateway still signs valid `EIP-712` payloads locally (`OFFCHAIN_SIGNED`).
 
 ### 3. Run Locally
 ```bash
