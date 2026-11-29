@@ -1,0 +1,3 @@
+# Sin dependencias externas para el cliente HTTP/HMAC base (`electrorex.py`).
+# Solo instala pyserial si usaras el puente USB-Serial desde Raspberry Pi / Linux:
+pyserial>=3.5
