@@ -1,33 +1,18 @@
-import Fastify from "fastify";
-import cors from "@fastify/cors";
-import websocket from "@fastify/websocket";
-import { config } from "./config.js";
-import { migrateDatabase } from "./db.js";
-import { SolanaService } from "./solana.js";
-import { registerAuthRoutes } from "./routes/auth.js";
-import { registerHardwareRoutes } from "./routes/hardware.js";
-import { registerPlatformRoutes } from "./routes/platform.js";
+import { buildGatewayApp } from "./app.js";
+import { config } from "./config/env.js";
+import { createPool, migrateDatabase } from "./infra/db.js";
 
 async function start() {
-  await migrateDatabase();
-  const app = Fastify({ logger: true });
+  const pool = createPool();
+  await migrateDatabase(pool);
 
-  await app.register(cors, {
-    origin: true,
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  });
-  await app.register(websocket);
+  const { app, chain, worker } = await buildGatewayApp({ db: pool, logger: true });
+  worker.start();
 
-  const solana = new SolanaService();
-
-  await registerAuthRoutes(app);
-  await registerHardwareRoutes(app, solana);
-  await registerPlatformRoutes(app, solana);
-
+  const status = chain.getChainStatus(config.defaultChain);
   await app.listen({ port: config.port, host: "0.0.0.0" });
-  app.log.info(
-    `Electrorex Gateway running on http://0.0.0.0:${config.port} (PostgreSQL + Solana Program ${solana.programId.toBase58()})`
+  console.log(
+    `Electrorex Gateway v2 listening on http://0.0.0.0:${config.port} (chain=${status.chain}, live=${status.liveEnabled})`
   );
 }
 

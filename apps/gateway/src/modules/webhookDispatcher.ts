@@ -1,15 +1,16 @@
 import crypto from "node:crypto";
-import { pool } from "./db.js";
-import { hmacSha256Hex } from "./crypto.js";
+import { hmacSha256Hex } from "../infra/crypto.js";
+import type { DbClient } from "../infra/db.js";
 
 export async function dispatchServerWebhooks(
+  db: DbClient,
   userId: string,
   serverId: string,
   route: string,
   eventType: string,
   payload: Record<string, unknown>
 ): Promise<void> {
-  const { rows: hooks } = await pool.query<{
+  const { rows: hooks } = await db.query<{
     id: string;
     url: string;
     secret: string;
@@ -47,7 +48,7 @@ export async function dispatchServerWebhooks(
       ok = false;
     }
 
-    await pool
+    await db
       .query(
         "INSERT INTO webhook_logs (user_id, server_id, webhook_id, route, event_type, status_code, ok) VALUES ($1, $2, $3, $4, $5, $6, $7)",
         [userId, serverId, hook.id, route, eventType, statusCode, ok]

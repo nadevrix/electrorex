@@ -5,6 +5,7 @@ packages:
 
 onlyBuiltDependencies:
   - "@serialport/bindings-cpp"
+  - "bufferutil"
   - "esbuild"
   - "sharp"
   - "utf-8-validate"

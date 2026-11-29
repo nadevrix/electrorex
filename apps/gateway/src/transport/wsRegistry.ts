@@ -10,6 +10,7 @@ export interface CommandEnvelope {
   currency: string;
   txHash: string | null;
   expiresAt: string;
+  metadata?: Record<string, unknown>;
 }
 
 class WsRegistry {
@@ -57,26 +58,7 @@ class WsRegistry {
     return false;
   }
 
-  pushCommand(route: string, deviceWallet: string, cmd: CommandEnvelope): number {
-    const payload = JSON.stringify({
-      t: "CMD",
-      id: cmd.id,
-      route,
-      action: cmd.action,
-      item: {
-        sku: cmd.sku,
-        slot: cmd.slot,
-        qty: 1,
-        paid_amount: cmd.paidAmount,
-        currency: cmd.currency,
-      },
-      solana: {
-        tx: cmd.txHash,
-        device_wallet: deviceWallet,
-      },
-      expires_at: Math.floor(new Date(cmd.expiresAt).getTime() / 1000),
-    });
-
+  private broadcastToRoute(route: string, payload: string): number {
     let sent = 0;
     const devSet = this.deviceSockets.get(route);
     if (devSet) {
@@ -101,6 +83,51 @@ class WsRegistry {
       }
     }
     return sent;
+  }
+
+  pushCommand(route: string, deviceWallet: string, cmd: CommandEnvelope): number {
+    const payload = JSON.stringify({
+      t: "CMD",
+      id: cmd.id,
+      route,
+      action: cmd.action,
+      item: {
+        sku: cmd.sku,
+        slot: cmd.slot,
+        qty: 1,
+        paid_amount: cmd.paidAmount,
+        currency: cmd.currency,
+      },
+      chain: {
+        tx: cmd.txHash,
+        device_wallet: deviceWallet,
+      },
+      metadata: cmd.metadata ?? {},
+      expires_at: Math.floor(new Date(cmd.expiresAt).getTime() / 1000),
+    });
+    return this.broadcastToRoute(route, payload);
+  }
+
+  pushTxResult(
+    route: string,
+    result: {
+      eventId: string;
+      status: string;
+      txHash: string | null;
+      deviceWallet: string;
+      explorerUrl: string | null;
+    }
+  ): number {
+    const payload = JSON.stringify({
+      t: "TX_RESULT",
+      id: result.eventId,
+      route,
+      status: result.status,
+      tx: result.txHash,
+      device_wallet: result.deviceWallet,
+      explorer_url: result.explorerUrl,
+    });
+    return this.broadcastToRoute(route, payload);
   }
 }
 

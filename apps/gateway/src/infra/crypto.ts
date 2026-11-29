@@ -56,11 +56,7 @@ export function decryptBytes(cipherText: string, masterKey: string): Uint8Array 
     throw new Error("Invalid encrypted secret format");
   }
   const key = deriveAesKey(masterKey);
-  const decipher = crypto.createDecipheriv(
-    "aes-256-gcm",
-    key,
-    Buffer.from(ivHex, "hex")
-  );
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, "hex"));
   decipher.setAuthTag(Buffer.from(tagHex, "hex"));
   return Uint8Array.from(
     Buffer.concat([decipher.update(Buffer.from(dataHex, "hex")), decipher.final()])

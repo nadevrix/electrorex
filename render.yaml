@@ -1,18 +1,15 @@
-databases:
-  - name: electrorex-db
-    plan: free
-    region: oregon
-    databaseName: electrorex
-    databaseUser: electrorex
+# Render Blueprint (Electrorex v2 · Arbitrum + Neon PostgreSQL)
+# Aligned in Virginia (us-east) for <5ms latency to Neon aws-us-east-1.
+# Upgrade api-electrorex to `starter` ($7/mo) for 24/7 WebSockets without spin-down.
 
 services:
   - type: web
-    name: electrorex-gateway
+    name: api-electrorex
     runtime: node
     plan: free
-    region: oregon
+    region: virginia
     healthCheckPath: /health
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @electrorex/gateway build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @electrorex/contracts build && pnpm --filter @electrorex/gateway build
     startCommand: pnpm --filter @electrorex/gateway start
     envVars:
       - key: NODE_ENV
@@ -20,34 +17,34 @@ services:
       - key: DATABASE_SSL
         value: "true"
       - key: DATABASE_URL
-        fromDatabase:
-          name: electrorex-db
-          property: connectionString
-      - key: SOLANA_RPC_URL
-        value: https://api.devnet.solana.com
-      - key: PROGRAM_ID
-        value: 27ujw8mnSokksbNTHzNpViYdNw4BzFyS6zzzrT4D1mNv
+        sync: false
+      - key: DEFAULT_CHAIN
+        value: arbitrum-sepolia
+      - key: ARBITRUM_SEPOLIA_RPC_URL
+        value: https://sepolia-rollup.arbitrum.io/rpc
+      - key: ARBITRUM_ONE_RPC_URL
+        value: https://arb1.arbitrum.io/rpc
+      - key: ELECTROREX_REGISTRY_ADDRESS
+        sync: false
+      - key: RELAYER_PRIVATE_KEY
+        sync: false
       - key: MASTER_KEY
         generateValue: true
       - key: SESSION_SECRET
         generateValue: true
-      - key: FEE_PAYER_SECRET_JSON
-        sync: false
 
   - type: web
-    name: electrorex-web
+    name: electrorex
     runtime: node
     plan: free
-    region: oregon
+    region: virginia
     buildCommand: pnpm install --frozen-lockfile && pnpm --filter @electrorex/web build
     startCommand: pnpm --filter @electrorex/web start
     envVars:
       - key: NODE_ENV
         value: production
-      - key: NEXT_PUBLIC_SOLANA_RPC_URL
-        value: https://api.devnet.solana.com
       - key: GATEWAY_INTERNAL_HOSTPORT
         fromService:
           type: web
-          name: electrorex-gateway
+          name: api-electrorex
           property: hostport
