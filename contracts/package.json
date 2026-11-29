@@ -1,0 +1,23 @@
+{
+  "name": "@electrorex/contracts",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Solidity smart contracts for Electrorex v2 on Arbitrum",
+  "scripts": {
+    "compile": "hardhat compile",
+    "export-abi": "node scripts/export-abi.mjs",
+    "build": "hardhat compile && node scripts/export-abi.mjs",
+    "test": "hardhat test",
+    "deploy:sepolia": "hardhat run scripts/deploy.ts --network arbitrumSepolia",
+    "deploy:arbitrum": "hardhat run scripts/deploy.ts --network arbitrumOne"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-node-test-runner": "^3.0.0",
+    "@nomicfoundation/hardhat-viem": "^3.0.4",
+    "@types/node": "^22.13.4",
+    "hardhat": "^3.23.0",
+    "typescript": "^5.7.3",
+    "viem": "^2.58.8"
+  }
+}
