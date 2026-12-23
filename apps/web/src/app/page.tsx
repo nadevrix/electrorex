@@ -23,8 +23,8 @@ export default function HomePage() {
           Give your board <br className="hidden sm:block" />a wallet
         </h1>
         <p className="enter mt-6 max-w-[34rem] text-lg leading-relaxed text-bone sm:text-xl" style={wait(260)}>
-          Your microcontroller can pay, get paid and buy things on its own, all on Arbitrum. We keep its key safe and cover
-          the network fees. Tell Rex, our AI, what you want to build, and it writes the code.
+          Your microcontroller can pay, get paid and buy things on its own. We keep its key safe and cover the Arbitrum
+          fees. Rex, our AI, writes the code for you.
         </p>
         <div className="enter mt-8 flex flex-wrap gap-4" style={wait(420)}>
           <Link href="/register" className="btn btn-amber btn-shine px-6 text-base">
