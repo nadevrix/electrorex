@@ -1,0 +1,95 @@
+/** What a board does, as data, and everything that comes out of it (apps/gateway/src/machine). */
+export interface Part {
+  id: string;
+  kind: string;
+  label: string;
+  drives?: string;
+}
+export type Trigger =
+  | { event: "paid"; amount: string; token?: string }
+  | { event: "pressed"; part: string }
+  | { event: "above" | "below"; part: string; value: number }
+  | { event: "every"; minutes: number }
+  | { event: "order"; name: string };
+export type Step =
+  | { do: "turn_on"; part: string; seconds?: number }
+  | { do: "turn_off"; part: string }
+  | { do: "wait"; seconds: number }
+  | { do: "pay"; to: string; who: string; amount: string; token?: string }
+  | { do: "call_contract"; contract: string; who: string; function: string; args: unknown[]; value?: string }
+  | { do: "give_nft"; collection: string; who: string; token_id: string; to: string }
+  | { do: "record"; what: string; part?: string };
+export interface Machine {
+  title: string;
+  board: "ESP32" | "ESP8266" | "ARDUINO" | "RASPBERRY_PI";
+  parts: Part[];
+  rules: Array<{ when: Trigger; then: Step[] }>;
+}
+export interface MachineView {
+  machine: Machine;
+  rules: Array<{ when: string; then: string[] }>;
+  parts: Array<{ id: string; kind: string; label: string; drives: string | null; buy: string; note: string | null; unit: string | null; wires: Array<{ from: string; to: string; color: string }> }>;
+  program: { file: string; language: string; code: string; replace: string[] };
+  missing: Array<{ rule: number; step: number; field: "to" | "contract" | "collection"; who: string }>;
+}
+
+const part = (id: string, kind: string, label: string, drives?: string): Part => ({ id, kind, label, ...(drives && { drives }) });
+const on = (id: string, seconds?: number): Step => ({ do: "turn_on", part: id, ...(seconds && { seconds }) });
+
+/** Ready machines to start from. None of them asks the assistant anything. */
+export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "meter"; name: string; body: string; machine: Machine }> = [
+  {
+    id: "soda",
+    art: "shop",
+    name: "A machine that sells",
+    body: "It gets paid and hands over a soda.",
+    machine: {
+      title: "Soda machine",
+      board: "ESP32",
+      parts: [part("dispenser", "relay", "Sodas", "dispenser"), part("beep", "buzzer", "Beep"), part("coins", "coin_slot", "Coin slot")],
+      rules: [
+        { when: { event: "paid", amount: "0.001" }, then: [on("beep", 0.3), on("dispenser", 2)] },
+        { when: { event: "pressed", part: "coins" }, then: [on("beep", 0.3), on("dispenser", 2), { do: "record", what: "coin" }] },
+      ],
+    },
+  },
+  {
+    id: "rex",
+    art: "dino",
+    name: "A dinosaur that buys its dinner",
+    body: "Press the button: it pays the shop and eats.",
+    machine: {
+      title: "Hungry dinosaur",
+      board: "ESP32",
+      parts: [part("button", "button", "Dinner button"), part("feeder", "servo", "Dinosaur", "feeder")],
+      rules: [{ when: { event: "pressed", part: "button" }, then: [{ do: "pay", to: "", who: "Food shop", amount: "0.0005" }, on("feeder", 4)] }],
+    },
+  },
+  {
+    id: "parking",
+    art: "barrier",
+    name: "A parking that charges",
+    body: "The barrier goes up when someone pays.",
+    machine: {
+      title: "Parking",
+      board: "ESP32",
+      parts: [part("barrier", "servo", "Barrier", "barrier"), part("light", "light", "Light")],
+      rules: [
+        { when: { event: "paid", amount: "0.002" }, then: [on("light"), on("barrier", 5), { do: "turn_off", part: "light" }] },
+        { when: { event: "order", name: "OPEN" }, then: [on("barrier", 5)] },
+      ],
+    },
+  },
+  {
+    id: "garden",
+    art: "meter",
+    name: "A garden that waters itself",
+    body: "It watches the soil and writes it on Arbitrum.",
+    machine: {
+      title: "Garden",
+      board: "ESP32",
+      parts: [part("soil", "moisture", "Soil"), part("pump", "relay", "Water pump", "pump")],
+      rules: [{ when: { event: "below", part: "soil", value: 30 }, then: [on("pump", 5), { do: "record", what: "moisture", part: "soil" }] }],
+    },
+  },
+];

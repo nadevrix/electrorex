@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
+import { Notice } from "@/components/ui";
 import { apiFetch, getToken, setToken } from "@/lib/api";
 
 interface AuthFormProps {
@@ -110,7 +111,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       setToken(data.token);
       router.push("/dashboard");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Error de autenticación";
+      const msg = err instanceof Error ? err.message : "Authentication failed";
       setServerError(msg);
       setAnnouncement(msg);
       userRef.current?.focus();
@@ -120,36 +121,24 @@ export function AuthForm({ mode }: AuthFormProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f3f4f2] text-[#111814] flex flex-col">
+    <div className="relative isolate min-h-dvh overflow-hidden bg-night">
+      <img src="/art/forest-deep.webp" alt="" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-80" />
       <SiteHeader />
+      <main className="mx-auto grid max-w-5xl items-center gap-10 px-4 pb-16 pt-6 sm:pt-10 lg:grid-cols-[1fr_1.1fr]">
+        <img src="/art/amber-key.webp" alt="" width={1000} height={833} className="mx-auto hidden w-full max-w-md lg:block" />
+        <div className="slab-card on-stone mx-auto w-full max-w-lg p-6 sm:p-9">
+          <h1 className="display carved text-[clamp(1.7rem,4vw,2.3rem)]">{isRegister ? "Create your account" : "Welcome back"}</h1>
+          <p className="mt-2 leading-relaxed text-ink-soft">
+            {isRegister ? "Next, you give your first board a wallet." : "Sign in to see your boards and their wallets."}
+          </p>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-3xl bg-white p-8 md:p-9 shadow-[0_10px_35px_rgba(17,24,20,0.05)]">
-          <div className="mb-7">
-            <img
-              src="/assets/electrorex-logo-light.png"
-              alt="Electrorex"
-              width={140}
-              height={40}
-              className="h-7 w-auto mb-5"
-            />
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {isRegister ? "Crear cuenta" : "Iniciar sesión"}
-            </h1>
-            <p className="mt-1 text-sm text-[#4a5d53]">
-              {isRegister
-                ? "Elige un username único; será el prefijo de tus servidores y chips."
-                : "Accede a tus servidores, microcontroladores y API Keys."}
-            </p>
-          </div>
-
-          <div aria-live="polite" className="visually-hidden">
+          <div aria-live="polite" className="sr-only">
             {announcement}
           </div>
 
-          <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
+          <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
             <div>
-              <label htmlFor="auth-username" className="block text-xs font-semibold text-[#111814] mb-1.5">
+              <label htmlFor="auth-username" className="mb-1.5 block font-semibold">
                 Username
               </label>
               <input
@@ -159,77 +148,58 @@ export function AuthForm({ mode }: AuthFormProps) {
                 type="text"
                 required
                 minLength={3}
+                maxLength={24}
+                pattern="[a-z0-9_\-]{3,24}"
+                autoCapitalize="none"
+                spellCheck={false}
                 autoComplete="username"
                 aria-invalid="false"
                 data-error="username-error"
-                placeholder="ej. miempresa"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-xl bg-[#f3f4f2] px-4 py-3 text-sm text-[#111814] focus:outline-2 focus:outline-[#2ca866]"
+                onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                className="field"
               />
+              {isRegister && <span className="field-hint">3 to 24 letters, numbers, hyphens or underscores.</span>}
               <span id="username-error" className="field-error-msg">
-                Mínimo 3 caracteres alfanuméricos.
+                Use 3 to 24 lowercase letters, numbers, hyphens or underscores.
               </span>
             </div>
 
             <div>
-              <label htmlFor="auth-password" className="block text-xs font-semibold text-[#111814] mb-1.5">
-                Contraseña
+              <label htmlFor="auth-password" className="mb-1.5 block font-semibold">
+                Password
               </label>
               <input
                 id="auth-password"
                 name="password"
                 type="password"
                 required
-                minLength={4}
+                minLength={isRegister ? 8 : 1}
                 autoComplete={isRegister ? "new-password" : "current-password"}
                 aria-invalid="false"
                 data-error="password-error"
-                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl bg-[#f3f4f2] px-4 py-3 text-sm text-[#111814] focus:outline-2 focus:outline-[#2ca866]"
+                className="field"
               />
+              {isRegister && <span className="field-hint">At least 8 characters. Save it well: we cannot send you a new one by email yet.</span>}
               <span id="password-error" className="field-error-msg">
-                Mínimo 4 caracteres.
+                {isRegister ? "Use at least 8 characters." : "Write your password."}
               </span>
             </div>
 
-            {serverError && (
-              <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
-                {serverError}
-              </div>
-            )}
+            {serverError && <Notice tone="bad">{serverError}</Notice>}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[#111814] py-3.5 text-sm font-semibold text-white hover:bg-[#19724f] transition-colors disabled:opacity-60 cursor-pointer"
-            >
-              {loading
-                ? "Procesando..."
-                : isRegister
-                  ? "Crear cuenta →"
-                  : "Iniciar sesión →"}
+            <button type="submit" disabled={loading} className="btn btn-amber w-full text-base">
+              {loading ? "One moment…" : isRegister ? "Create account" : "Sign in"}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-xs text-[#4a5d53]">
-            {isRegister ? (
-              <>
-                ¿Ya tienes cuenta?{" "}
-                <Link href="/login" className="font-semibold text-[#19724f] hover:underline">
-                  Iniciar sesión
-                </Link>
-              </>
-            ) : (
-              <>
-                ¿Nuevo en Electrorex?{" "}
-                <Link href="/register" className="font-semibold text-[#19724f] hover:underline">
-                  Crear cuenta
-                </Link>
-              </>
-            )}
+          <p className="mt-6 text-ink-soft">
+            {isRegister ? "Do you have an account?" : "Is it your first time?"}{" "}
+            <Link href={isRegister ? "/login" : "/register"} className="link">
+              {isRegister ? "Sign in" : "Create an account"}
+            </Link>
           </p>
         </div>
       </main>

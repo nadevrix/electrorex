@@ -1,0 +1,18 @@
+/v1/sdk/arduino.zip
+  Content-Disposition: attachment; filename="electrorex-arduino.zip"
+/v1/sdk/esp32.zip
+  Content-Disposition: attachment; filename="electrorex-arduino.zip"
+/v1/sdk/esp8266.zip
+  Content-Disposition: attachment; filename="electrorex-arduino.zip"
+/v1/sdk/raspberry-python.zip
+  Content-Disposition: attachment; filename="electrorex-python.zip"
+/v1/sdk/linux-node.zip
+  Content-Disposition: attachment; filename="electrorex-node.zip"
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/art/*
+  Cache-Control: public, max-age=86400
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin

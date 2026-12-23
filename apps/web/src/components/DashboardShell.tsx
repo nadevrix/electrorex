@@ -1,168 +1,97 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, Cpu, LogOut, Menu, Server, X } from "lucide-react";
+import { Activity, CircleHelp, Code, Cpu, LogOut } from "lucide-react";
 import { apiFetch, getToken, setToken } from "@/lib/api";
 
-interface Props {
-  children: React.ReactNode;
-}
+const NAV = [
+  { href: "/dashboard", label: "Boards", Icon: Cpu, matches: (p: string) => p === "/dashboard" || p.startsWith("/dashboard/board") || p === "/dashboard/project" },
+  { href: "/dashboard/activity", label: "Activity", Icon: Activity, matches: (p: string) => p === "/dashboard/activity" },
+  { href: "/dashboard/code", label: "Code", Icon: Code, matches: (p: string) => p === "/dashboard/code" },
+  { href: "/dashboard/help", label: "Help", Icon: CircleHelp, matches: (p: string) => p === "/dashboard/help" },
+];
 
-export function DashboardShell({ children }: Props) {
+export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [username, setUsername] = useState<string>("");
-  const [chainLabel, setChainLabel] = useState<string>("Arbitrum");
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [username, setUsername] = useState("");
+  const [network, setNetwork] = useState<{ testnet: boolean; live: boolean; name: string } | null>(null);
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
+    if (!getToken()) {
       router.replace("/login");
       return;
     }
-    Promise.all([
-      apiFetch<{ user: { username: string } }>("/v1/auth/me"),
-      apiFetch<{ chainStatus?: { name?: string } }>("/v1/overview").catch(() => null),
-    ])
-      .then(([me, ov]) => {
-        setUsername(me.user.username);
-        if (ov?.chainStatus?.name) {
-          setChainLabel(ov.chainStatus.name);
-        }
+    apiFetch<{ user: { username: string }; chainStatus: { name: string; chain: string; liveEnabled: boolean } }>("/v1/overview")
+      .then(({ user, chainStatus }) => {
+        setUsername(user.username);
+        setNetwork({ name: chainStatus.name, testnet: chainStatus.chain !== "arbitrum-one", live: chainStatus.liveEnabled });
       })
-      .catch(() => {
-        setToken(null);
-        router.replace("/login");
-      });
+      .catch(() => undefined); // an expired session is handled in apiFetch; each page shows its own errors
   }, [router]);
 
-  const navItems = [
-    {
-      href: "/dashboard",
-      label: "Resumen y Servidores",
-      icon: Server,
-      matches:
-        pathname === "/dashboard" ||
-        pathname.startsWith("/dashboard/servers") ||
-        pathname.startsWith("/dashboard/devices"),
-    },
-    {
-      href: "/dashboard/activity",
-      label: "Actividad Arbitrum",
-      icon: Activity,
-      matches: pathname === "/dashboard/activity",
-    },
-    {
-      href: "/dashboard/sdk",
-      label: "Librerías y SDKs",
-      icon: Cpu,
-      matches: pathname === "/dashboard/sdk",
-    },
-  ];
-
-  function handleLogout() {
+  function signOut() {
     setToken(null);
     router.push("/login");
   }
 
   return (
-    <div className="min-h-screen bg-[#f3f4f2] text-[#111814] flex flex-col md:flex-row">
-      {/* Mobile Header */}
-      <div className="md:hidden bg-white px-4 py-3 flex items-center justify-between gap-3">
-        <Link href="/" className="min-w-0">
-          <img
-            src="/assets/electrorex-logo-light.png"
-            alt="Electrorex"
-            width={132}
-            height={38}
-            className="h-7 w-auto"
-          />
-        </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen((v) => !v)}
-          aria-expanded={mobileOpen}
-          aria-controls="dashboard-sidebar-nav"
-          aria-label={mobileOpen ? "Cerrar menú del panel" : "Abrir menú del panel"}
-          className="rounded-lg p-2.5 hover:bg-[#f3f4f2] cursor-pointer"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
-
-      {/* Institutional Clean Sidebar */}
-      <aside
-        id="dashboard-sidebar-nav"
-        className={`${
-          mobileOpen ? "block" : "hidden"
-        } md:flex md:w-64 md:flex-col md:justify-between bg-white px-4 py-6 shrink-0`}
-      >
-        <div className="space-y-8">
-          <Link href="/" className="hidden md:block px-2">
-            <img
-              src="/assets/electrorex-logo-light.png"
-              alt="Electrorex"
-              width={148}
-              height={42}
-              className="h-7 w-auto"
-            />
+    <div className="slab-quiet on-stone min-h-dvh pb-24 md:pb-12">
+      <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-bone focus:px-4 focus:py-2">
+        Skip to content
+      </a>
+      <header className="shell-bar slate relative z-30">
+        <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
+          <Link href="/dashboard" aria-label="Electrorex, your boards" className="justify-self-start">
+            <img src="/assets/logo.svg" alt="" width={991} height={242} className="logo h-10 w-auto sm:h-11" />
           </Link>
-
-          <nav aria-label="Dashboard">
-            <ul className="space-y-1.5">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      aria-current={item.matches ? "page" : undefined}
-                      className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                        item.matches
-                          ? "bg-[#f3f4f2] text-[#111814] font-semibold"
-                          : "text-[#4a5d53] hover:bg-[#f3f4f2] hover:text-[#111814]"
-                      }`}
-                    >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${item.matches ? "text-[#2ca866]" : ""}`}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+            {NAV.map(({ href, label, matches }) => (
+              <Link key={href} href={href} className="tab" aria-current={matches(pathname) ? "page" : undefined}>
+                {label}
+              </Link>
+            ))}
           </nav>
-        </div>
-
-        <div className="pt-6 mt-6 border-t border-[#111814]/8 space-y-2.5 px-2">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-mono font-medium text-[#111814] truncate">
-              {username ? `@${username}` : "..."}
-            </span>
-            <span className="rounded-full bg-[#d9efe2] px-2 py-0.5 text-[11px] font-medium text-[#19724f] shrink-0">
-              {chainLabel}
-            </span>
+          <div className="flex min-w-0 items-center gap-3 justify-self-end">
+            <span className="max-w-32 truncate text-[0.95rem] font-semibold text-bone-soft">{username}</span>
+            <button type="button" onClick={signOut} className="btn btn-slate btn-sm">
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span className="max-sm:sr-only">Sign out</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-[#4a5d53] hover:bg-[#f3f4f2] hover:text-[#111814] cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Cerrar sesión
-          </button>
         </div>
-      </aside>
+      </header>
 
-      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 md:px-10 md:py-9">
-        <div className="mx-auto max-w-5xl min-w-0">{children}</div>
+      {(!network || network.testnet || !network.live) && (
+        // Its place is kept while it loads, so the page does not jump.
+        <p className="relative z-20 mx-auto mt-6 min-h-12 max-w-6xl px-4 text-[0.95rem] text-ink-soft sm:min-h-6 sm:px-6">
+          {!network
+            ? null
+            : network.live
+            ? `Test network (${network.name}): everything works, but the money is not real.`
+            : `This server is not connected to ${network.name} yet: you can prepare your boards, but nothing is sent.`}
+        </p>
+      )}
+
+      <main id="content" className="relative z-10 mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
+        {children}
       </main>
+
+      <nav aria-label="Main" className="slate fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/15 pb-[env(safe-area-inset-bottom)] md:hidden">
+        {NAV.map(({ href, label, Icon, matches }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={matches(pathname) ? "page" : undefined}
+            className="flex min-h-16 flex-col items-center justify-center gap-1 text-[0.8rem] font-semibold text-bone-soft aria-[current=page]:text-amber-light"
+          >
+            <Icon className="h-5 w-5" aria-hidden="true" />
+            {label}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

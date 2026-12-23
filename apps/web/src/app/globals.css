@@ -1,296 +1,1151 @@
 @import "tailwindcss";
 
-:root {
-  --bg-canvas: #f3f4f2;
-  --bg-surface: #ffffff;
-  --bg-subtle: #eaece8;
-  --text-primary: #111814;
-  --text-secondary: #4a5d53;
-  --rex-green: #2ca866;
-  --rex-green-bright: #37ad6b;
-  --rex-green-deep: #19724f;
-  --rex-mint: #d9efe2;
-  --target-size: 24px;
+/*
+ * Materials, each with one job (docs/07-identidad-visual-y-ux.md):
+ *   amber  what you touch to move on, and where the money is
+ *   slab   polished limestone: everything that is read
+ *   slate  menus, panels and code
+ *   strata and forest: scenery, never behind long text
+ */
+@theme {
+  --color-night: #0b110d;
+  --color-ink: #1b1e16;
+  --color-ink-soft: #545847;
+  --color-bone: #f3eedc;
+  --color-bone-soft: #bfc3ad;
+  --color-stone: #ebe7d6;
+  --color-stone-line: #c9c4ae;
+  --color-amber: #ee9422;
+  --color-amber-light: #ffc35c;
+  --color-amber-ink: #2b1502;
+  --color-resin: #8a4403;
+  --color-rex: #2ca866;
+  --color-rex-light: #63d596;
+  --color-rex-deep: #14613c;
+  --color-rust: #a3301a;
+  --font-display: "Dela Gothic One", "Arial Black", sans-serif;
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-@media (pointer: coarse) {
-  :root {
-    --target-size: 44px;
+@layer base {
+  html {
+    background: var(--color-night);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    overflow-wrap: break-word;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  code {
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-amber-light);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .on-stone :focus-visible {
+    outline-color: var(--color-resin);
+  }
+  ::selection {
+    background: var(--color-amber);
+    color: var(--color-amber-ink);
   }
 }
 
-html,
-body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  overflow-wrap: break-word;
-}
-
-h1,
-h2,
-h3 {
-  text-wrap: balance;
-}
-
-p,
-li {
-  text-wrap: pretty;
-}
-
-img,
-video {
-  max-inline-size: 100%;
-  block-size: auto;
-}
-
-:where(a, code) {
-  overflow-wrap: anywhere;
-}
-
-:where(
-  button,
-  select,
-  textarea,
-  input:not([type="checkbox"], [type="radio"]),
-  [role="button"],
-  nav a,
-  label:has(input[type="checkbox"], input[type="radio"])
-) {
-  min-block-size: var(--target-size);
-  min-inline-size: var(--target-size);
-}
-
-:where([role="button"], nav a, label:has(input[type="checkbox"], input[type="radio"])) {
-  display: inline-flex;
-  align-items: center;
-}
-
-.font-mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-}
-
-/* Visually hidden live announcer utility */
-.visually-hidden:where(:not(:focus-within, :active)) {
-  position: absolute !important;
-  clip-path: inset(50%) !important;
-  overflow: hidden !important;
-  width: 1px !important;
-  height: 1px !important;
-  margin: -1px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  white-space: nowrap !important;
-}
-
-/* Accessible error presentation paired with :user-invalid */
-.field-error-msg {
-  display: none;
-  color: #dc2626;
-  font-size: 0.75rem;
-  margin-top: 0.25rem;
-}
-
-:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
-  outline: 2px solid #dc2626;
-  outline-offset: 1px;
-}
-
-:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) ~ .field-error-msg {
-  display: block;
-}
-
-/* Institutional bottom ticker marquee */
-@keyframes ticker-scroll {
-  0% {
-    transform: translateX(0);
+@layer components {
+  /* ---- Stone ---------------------------------------------------------- */
+  .slab {
+    background: var(--color-stone) url("/art/slab.webp") center / 720px;
+    color: var(--color-ink);
   }
-  100% {
-    transform: translateX(-50%);
+  /* Behind the daily work the stone is quieter. */
+  .slab-quiet {
+    background:
+      linear-gradient(rgb(235 231 214 / 0.62), rgb(235 231 214 / 0.62)),
+      var(--color-stone) url("/art/slab.webp") center / 720px;
+    color: var(--color-ink);
   }
-}
-
-.ticker-track {
-  display: flex;
-  width: max-content;
-  animation: ticker-scroll 28s linear infinite;
-}
-
-.ticker-track:hover {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ticker-track {
-    animation: none;
+  .slab-card {
+    position: relative;
+    border-radius: 14px;
+    background:
+      linear-gradient(rgb(255 253 244 / 0.62), rgb(255 253 244 / 0.42)),
+      var(--color-stone) url("/art/slab.webp") 30% 60% / 900px;
+    color: var(--color-ink);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 -2px 0 rgb(120 112 84 / 0.28),
+      0 1px 2px rgb(40 36 20 / 0.18),
+      0 10px 24px -12px rgb(40 36 20 / 0.35);
   }
-}
+  .slate {
+    background: #1a1f1a url("/art/slate.webp") center / 820px;
+    color: var(--color-bone);
+  }
+  .slate-card {
+    border-radius: 14px;
+    background:
+      linear-gradient(rgb(14 18 14 / 0.55), rgb(14 18 14 / 0.7)),
+      #1a1f1a url("/art/slate.webp") 20% 30% / 700px;
+    color: var(--color-bone);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.13),
+      inset 0 -2px 0 rgb(0 0 0 / 0.55),
+      0 14px 30px -14px rgb(0 0 0 / 0.75);
+  }
+  /* Where a machine works: a clearing with warm light, and the names over each thing. */
+  .stage {
+    background:
+      radial-gradient(60% 55% at 50% 62%, rgb(238 148 34 / 0.2), transparent 70%),
+      linear-gradient(rgb(11 17 13 / 0.35), rgb(11 17 13 / 0.05) 45%, rgb(11 17 13 / 0.55)),
+      #16201a url("/art/forest-deep.webp") center 30% / cover;
+    cursor: grab;
+  }
+  .stage:active {
+    cursor: grabbing;
+  }
+  .stage-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+    padding: 0.15rem 0.55rem 0.2rem;
+    border-radius: 7px;
+    background: rgb(14 18 14 / 0.82);
+    color: var(--color-bone);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+  }
+  /* The assistant: a button that is always there, and its panel at one side. */
+  .rex-button {
+    position: fixed;
+    right: 1rem;
+    bottom: 5.25rem;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.2rem 1.1rem 0.2rem 0.2rem;
+    border-radius: 999px;
+    background: #1a1f1a url("/art/slate.webp") center / 500px;
+    color: var(--color-bone);
+    font-weight: 800;
+    box-shadow:
+      inset 0 0 0 2px rgb(238 148 34 / 0.85),
+      0 10px 26px -8px rgb(0 0 0 / 0.75);
+    transition: transform 160ms ease-out;
+  }
+  .rex-button:hover {
+    transform: translateY(-2px);
+  }
+  .rex-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    background:
+      linear-gradient(rgb(235 231 214 / 0.62), rgb(235 231 214 / 0.62)),
+      var(--color-stone) url("/art/slab.webp") center / 720px;
+    color: var(--color-ink);
+    animation: rex-comes 240ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .rex-icon {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 10px;
+    color: var(--color-bone);
+  }
+  .rex-icon:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+  .rex-you {
+    width: fit-content;
+    max-width: 88%;
+    margin: 0 0 0.9rem auto;
+    padding: 0.55rem 0.9rem 0.6rem;
+    border-radius: 14px 14px 4px;
+    background: #2a312a;
+    color: var(--color-bone);
+    line-height: 1.45;
+  }
+  .rex-says {
+    margin-bottom: 1.6rem;
+    line-height: 1.55;
+  }
+  .rex-starter {
+    width: 100%;
+    padding: 0.7rem 0.95rem;
+    border: 1px solid var(--color-stone-line);
+    border-radius: 12px;
+    background: #fbf9ef;
+    text-align: left;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .rex-starter:hover {
+    border-color: var(--color-amber);
+    background: #fff1d0;
+  }
+  .rex-dots::after {
+    display: inline-block;
+    width: 1.2em;
+    content: "…";
+    animation: rex-dots 1.2s steps(3) infinite;
+    overflow: hidden;
+    vertical-align: bottom;
+  }
+  .rex-thinks {
+    animation: rex-thinks 900ms ease-in-out infinite alternate;
+  }
+  @media (min-width: 40rem) {
+    .rex-panel {
+      left: auto;
+      width: 27rem;
+      box-shadow: -18px 0 50px -20px rgb(0 0 0 / 0.6);
+    }
+  }
+  @media (min-width: 48rem) {
+    .rex-button {
+      right: 1.5rem;
+      bottom: 1.5rem;
+    }
+  }
+  @media (min-width: 80rem) {
+    .rex-open {
+      padding-right: 27rem;
+    }
+  }
+  .stage-label b {
+    display: block;
+    color: var(--color-amber-light);
+  }
+  .strata {
+    background:
+      linear-gradient(rgb(22 10 4 / 0.62), rgb(22 10 4 / 0.62)),
+      #2d150a url("/art/strata.webp") center / 900px;
+  }
 
-/* Single-line address truncation keeping trailing characters visible */
-.rex-addr {
-  display: inline-flex;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  white-space: nowrap;
-}
+  /* A layer whose top breaks over the one above. Set --layer to the texture. */
+  .layer {
+    position: relative;
+    background-position: center top;
+  }
+  .layer::before {
+    content: "";
+    position: absolute;
+    inset: -47px 0 auto;
+    height: 48px;
+    background: inherit;
+    background-position: center 47px; /* goes on in the layer itself, with no line between them */
+    -webkit-mask: url("/art/edge.webp") center bottom / 1100px 48px repeat-x;
+    mask: url("/art/edge.webp") center bottom / 1100px 48px repeat-x;
+    pointer-events: none;
+  }
 
-.rex-addr > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  /* Top bar of the dashboard, broken along its lower side. */
+  .shell-bar::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 14px;
+    background: inherit;
+    background-position: center bottom;
+    transform: scaleY(-1);
+    -webkit-mask: url("/art/edge.webp") center bottom / 900px 22px repeat-x;
+    mask: url("/art/edge.webp") center bottom / 900px 22px repeat-x;
+    pointer-events: none;
+  }
 
-/* Responsive data table using container queries (modern-web-guidance: responsive-table) */
-.table-wrapper {
-  overflow: auto;
-  max-inline-size: 100%;
-  max-block-size: min(480px, 70vh);
-  container-type: inline-size;
-}
+  /* ---- Letters ---------------------------------------------------------- */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+  }
+  /* Cut into the stone: lit from above, so the lower edge catches the light. */
+  .carved {
+    color: #3a3c2c;
+    text-shadow:
+      0 1px 0 rgb(255 255 255 / 0.85),
+      0 -1px 1px rgb(0 0 0 / 0.35);
+  }
+  .bone {
+    color: transparent;
+    background: url("/art/bone.webp") 40% 20% / 520px;
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: drop-shadow(0 2px 0 rgb(20 16 6 / 0.75)) drop-shadow(0 10px 18px rgb(0 0 0 / 0.5));
+  }
+  /* A light passes over the letters once. */
+  .glint {
+    background:
+      linear-gradient(105deg, transparent 42%, rgb(255 206 112) 50%, transparent 58%) 130% 0 / 260% 100% no-repeat,
+      url("/art/bone.webp") 40% 20% / 520px;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
 
-.rex-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  text-align: left;
-}
+  /* ---- Things you touch --------------------------------------------------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.55rem 1.15rem;
+    border-radius: 11px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1.2;
+    text-align: center;
+    transition:
+      transform 90ms ease-out,
+      box-shadow 90ms ease-out,
+      filter 160ms;
+  }
+  .btn:disabled {
+    opacity: 0.55;
+  }
+  .btn-amber {
+    color: var(--color-amber-ink);
+    background: var(--color-amber) url("/art/amber.webp") 40% 50% / 520px;
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 240 200 / 0.85),
+      inset 0 -10px 16px -8px rgb(130 55 0 / 0.55),
+      0 4px 0 #7b3b04,
+      0 12px 20px -8px rgb(0 0 0 / 0.55);
+  }
+  .btn-slate {
+    color: var(--color-bone);
+    background: #232923 url("/art/slate.webp") 60% 40% / 420px;
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 255 255 / 0.2),
+      0 4px 0 #0a0d0a,
+      0 12px 20px -8px rgb(0 0 0 / 0.5);
+  }
+  .btn-stone {
+    color: var(--color-ink);
+    background: var(--color-stone) url("/art/limestone.webp") 20% 40% / 640px;
+    background-blend-mode: soft-light;
+    box-shadow:
+      inset 0 1.5px 0 #fff,
+      0 3px 0 #a19b82,
+      0 8px 14px -8px rgb(40 36 20 / 0.6);
+  }
+  .btn-rust {
+    color: #fff3ea;
+    background: var(--color-rust) url("/art/strata.webp") 50% 30% / 500px;
+    background-blend-mode: multiply;
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 210 190 / 0.45),
+      0 4px 0 #4d1208,
+      0 10px 18px -8px rgb(60 10 0 / 0.6);
+  }
+  .btn:not(:disabled):hover {
+    filter: brightness(1.07);
+  }
+  .btn:not(:disabled):active {
+    transform: translateY(3px);
+    box-shadow:
+      inset 0 3px 8px rgb(0 0 0 / 0.35),
+      0 1px 0 rgb(0 0 0 / 0.6);
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.85rem;
+    border-radius: 9px;
+  }
 
-.rex-table thead {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  background-color: var(--bg-surface);
-}
+  /* Pressed into the stone, so it reads as a place to write. */
+  .field {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.6rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid #a9a48b;
+    background: #fbf9ef;
+    color: var(--color-ink);
+    font-size: 1rem;
+    box-shadow:
+      inset 0 2px 5px rgb(60 54 30 / 0.24),
+      0 1px 0 rgb(255 255 255 / 0.9);
+  }
+  .field::placeholder {
+    color: #767a66;
+  }
+  .field:focus-visible {
+    outline: 3px solid var(--color-resin);
+    outline-offset: 1px;
+  }
+  textarea.field {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+  }
 
-.rex-table tbody th {
-  position: sticky;
-  inset-inline-start: 0;
-  background-color: var(--bg-surface);
-  font-weight: 500;
-}
-
-@container (width < 600px) {
-  .rex-table,
-  .rex-table thead,
-  .rex-table tbody,
-  .rex-table tr,
-  .rex-table th,
-  .rex-table td {
+  .field-hint,
+  .field-error-msg {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.92rem;
+    line-height: 1.35;
+    color: var(--color-ink-soft);
+  }
+  .field-error-msg {
+    display: none;
+    color: var(--color-rust);
+    font-weight: 600;
+  }
+  .field:is(:user-invalid, .user-invalid-fallback) {
+    border-color: var(--color-rust);
+    box-shadow: inset 0 0 0 1px var(--color-rust);
+  }
+  .field:is(:user-invalid, .user-invalid-fallback) ~ .field-error-msg {
     display: block;
   }
-
-  .rex-table thead {
+  .field:is(:user-invalid, .user-invalid-fallback) ~ .field-hint {
     display: none;
   }
 
-  .rex-table tr {
-    margin-block-end: 0.85rem;
-    padding: 0.75rem;
-    border-radius: 0.75rem;
-    background-color: var(--bg-canvas);
+  .link {
+    color: var(--color-rex-deep);
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    color: var(--color-resin);
   }
 
-  .rex-table tbody th {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 2;
-    background-color: var(--bg-canvas);
-    padding-bottom: 0.35rem;
-    font-weight: 600;
+  .live {
+    position: relative;
+    display: inline-block;
   }
 
-  .rex-table td {
-    padding-block: 0.25rem;
+  /* ---- What a board does ------------------------------------------------------ */
+  .scene {
+    position: relative;
+    aspect-ratio: 16 / 8.5;
+    overflow: hidden;
+    border-radius: 18px;
+    background:
+      radial-gradient(75% 95% at 50% 8%, rgb(255 253 244 / 0.95), transparent),
+      #d9d3bd url("/art/limestone.webp") 30% 40% / 900px;
+    background-blend-mode: normal, soft-light;
+    box-shadow:
+      inset 0 3px 10px rgb(60 54 30 / 0.36),
+      inset 0 0 0 1px rgb(120 112 84 / 0.22),
+      0 1px 0 #fff;
+  }
+  .scene > img,
+  .scene-from,
+  .scene-to,
+  .scene-way,
+  .scene-moves,
+  .scene-then,
+  .scene-back {
+    position: absolute;
+  }
+  .scene-from {
+    left: 4%;
+    bottom: 12%;
+    width: 37%;
+    height: auto;
+  }
+  .scene-to {
+    right: 4%;
+    bottom: 9%;
+    width: 30%;
+    height: 78%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .scene-to-thing {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  span.scene-to-thing {
+    height: 100%;
+  }
+  /* Wide things fill the width instead. */
+  .scene-to:has([src*="dino"]) {
+    width: 42%;
+    right: 1%;
+  }
+  span.scene-to-thing:has([src*="dino"]) {
+    width: 100%;
+    height: auto;
+  }
+  .scene-from:has([src*="coinbox"]) {
+    left: 6%;
+    width: auto;
+    height: 74%;
+  }
+  .scene:has(.scene-from [src*="coinbox"]) > .scene-to {
+    width: 38%;
+  }
+  .scene-way {
+    left: 27%;
+    top: 5%;
+    width: 42%;
+    fill: none;
+    stroke: var(--color-resin);
+    stroke-width: 0.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.45;
+  }
+  .scene-way > path:first-child {
+    stroke-dasharray: 0.1 2.6;
+    stroke-width: 1.2;
+  }
+  .scene-moves {
+    left: 41%;
+    top: 9%;
+    width: 16%;
+    height: 36%;
+  }
+  /* Someone else pays: the board is the one that gets it, and acts. */
+  .scene-paid > .scene-from {
+    left: 3%;
+    bottom: 11%;
+    width: 25%;
+  }
+  .scene-paid > .scene-to {
+    right: 27%;
+    width: 34%;
+  }
+  .scene-paid > .scene-way {
+    left: 19%;
+    top: 8%;
+    width: 28%;
+  }
+  .scene-paid > .scene-moves {
+    left: 48%;
+    top: 10%;
+  }
+  .scene-then {
+    right: 0;
+    bottom: 15%;
+    height: 66%;
+  }
+  .scene-back {
+    left: 47%;
+    bottom: 9%;
+    width: 15%;
+    height: 36%;
   }
 
-  .rex-table td::before {
-    content: attr(data-label) ": ";
-    font-weight: 600;
-    color: var(--text-secondary);
+  .film-bar {
+    position: absolute;
+    inset: -3px 0 auto;
+    height: 3px;
+    background: var(--color-amber-light);
+    transform-origin: 0 50%;
+    transition: transform 260ms linear;
+  }
+  .film-step {
+    position: relative;
+    display: flex;
+    width: 100%;
+    gap: 0.9rem;
+    align-items: flex-start;
+    padding: 0.85rem 1rem 1rem;
+    border-radius: 14px;
+    text-align: left;
+    color: var(--color-bone);
+    border-top: 3px solid rgb(255 255 255 / 0.14);
+    transition:
+      background-color 250ms,
+      border-color 250ms;
+  }
+  .film-step:hover {
+    background-color: rgb(255 255 255 / 0.05);
+  }
+  .film-step[aria-current="step"] {
+    border-color: rgb(255 195 92 / 0.35);
+    background-color: rgb(0 0 0 / 0.38);
+  }
+
+  /* A lit niche in the dark stone, where a thing stands out. */
+  .plinth {
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    background:
+      radial-gradient(70% 80% at 50% 42%, rgb(255 246 214 / 0.92), rgb(226 210 166 / 0.72) 62%, rgb(190 172 124 / 0.62)),
+      #cfc6a5 url("/art/limestone.webp") 60% 30% / 700px;
+    box-shadow:
+      inset 0 4px 14px rgb(40 30 8 / 0.6),
+      0 1px 0 rgb(255 255 255 / 0.16);
+    filter: brightness(0.86);
+    transition:
+      filter 500ms,
+      box-shadow 500ms;
+  }
+  .plinth-lit {
+    filter: none;
+    box-shadow:
+      inset 0 4px 14px rgb(40 30 8 / 0.45),
+      0 0 0 2px var(--color-amber-light),
+      0 18px 50px -10px rgb(255 190 90 / 0.4);
+  }
+
+  /* ---- Things that move: src/lib/motion.ts ------------------------------------- */
+  .sheet {
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    animation:
+      sheet-x var(--row) steps(6, jump-none) var(--from) infinite,
+      sheet-y var(--all) steps(var(--rows), jump-none) var(--from) infinite;
+  }
+  /* The pointer of the cover. Its origin is the tip of the needle, which is where the pointer is. */
+  .mosquito {
+    position: fixed;
+    left: 0;
+    top: -4.875rem;
+    z-index: 30;
+    width: 6.25rem;
+    height: 6rem;
+    transform-origin: 0 81.25%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 140ms;
+    background: url("/art/things/mosquito-m.webp") 0 0 / 600% 100%;
+    animation: wings 170ms steps(6, jump-none) infinite paused;
+  }
+  [data-mosquito] {
+    cursor: none;
+  }
+  [data-mosquito] > .mosquito {
+    opacity: 1;
+    animation-play-state: running;
+  }
+  @media not all and (hover: hover) and (pointer: fine) {
+    .mosquito {
+      display: none;
+    }
+  }
+  @keyframes wings {
+    to {
+      background-position: 100% 0;
+    }
+  }
+  .near {
+    transform: translate3d(calc(var(--mx, 0) * var(--near)), calc(var(--my, 0) * var(--near) * 0.6), 0) scale(1.03);
+  }
+  .fog {
+    position: absolute;
+    left: 0;
+    width: calc(100% + 1600px);
+    background: url("/art/fog.webp") 0 0 / 1600px 100%;
+    pointer-events: none;
+  }
+  .walks {
+    left: 6%;
+  }
+  .money {
+    translate: -50% 0;
+  }
+  .btn-shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .crosses {
+    display: none;
+  }
+
+  /* The same things, small, next to a line of text. */
+  .tile {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    background: #e2dcc6;
+    box-shadow:
+      inset 0 1px 4px rgb(60 54 30 / 0.38),
+      0 1px 0 #fff;
+  }
+  .tile > img {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* First steps, with the one that comes now in amber. */
+  .journey-step {
+    position: relative;
+    min-width: 0;
+    padding: 1.1rem 1rem 1.15rem;
+    border-radius: 14px;
+    border: 2px solid transparent;
+    text-align: center;
+    background: rgb(255 253 244 / 0.5);
+    box-shadow: inset 0 0 0 1px rgb(120 112 84 / 0.3);
+  }
+  .journey-step[aria-current="step"] {
+    border-color: var(--color-amber);
+    background: #fff1d0;
+    box-shadow: 0 12px 26px -14px rgb(130 70 0 / 0.7);
+  }
+  .journey-mark {
+    position: absolute;
+    left: 0.7rem;
+    top: 0.7rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    font-weight: 800;
+    font-size: 0.9rem;
+    background: #dcd6bf;
+  }
+  .journey-step[aria-current="step"] > .journey-mark {
+    color: var(--color-amber-ink);
+    background: var(--color-amber);
+  }
+  .journey-step > .journey-done {
+    color: #fff;
+    background: var(--color-rex-deep);
+  }
+
+  /* ---- Money ------------------------------------------------------------------ */
+  .amber-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 20px;
+    color: var(--color-amber-ink);
+    background: var(--color-amber) url("/art/amber.webp") center / cover;
+    box-shadow:
+      inset 0 2px 0 rgb(255 244 210 / 0.9),
+      inset 0 0 0 1px rgb(120 55 0 / 0.35),
+      inset 0 -44px 60px -28px rgb(130 50 0 / 0.55),
+      0 5px 0 #7b3b04,
+      0 24px 36px -18px rgb(60 25 0 / 0.75);
+  }
+  .amber-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(38% 60% at 14% 0%, rgb(255 250 225 / 0.75), transparent);
+  }
+
+  /* ---- Tabs --------------------------------------------------------------------- */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.35rem;
+    border-radius: 14px;
+  }
+  .tab {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0.4rem clamp(0.5rem, 2.4vw, 1rem);
+    border-radius: 10px;
+    color: var(--color-bone-soft);
+    font-weight: 650;
+    font-size: 0.93rem;
+  }
+  .tab:hover {
+    color: var(--color-bone);
+  }
+  .tab[aria-current="page"] {
+    color: var(--color-amber-ink);
+    background: var(--color-amber) url("/art/amber.webp") 70% 50% / 460px;
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 240 200 / 0.85),
+      0 2px 0 #7b3b04;
+  }
+
+  .code {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1.7;
+    overflow-x: auto;
+    white-space: pre;
+    tab-size: 2;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.28) transparent;
+  }
+  .code b {
+    color: var(--color-amber-light);
+    font-weight: 500;
+  }
+  .code i {
+    color: #98a58f;
+    font-style: normal;
   }
 }
 
-/* Accessible horizontal tabs (modern-web-guidance: tabs) */
-.rex-tablist {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.25rem;
-  overflow-x: auto;
-  scroll-snap-type: inline proximity;
-  scrollbar-width: none;
-  border-bottom: 1px solid rgba(17, 24, 20, 0.08);
-}
-
-.rex-tablist::-webkit-scrollbar {
-  display: none;
-}
-
-.rex-tab {
-  position: relative;
-  flex: none;
-  scroll-snap-align: start;
-  padding: 0.65rem 0.9rem;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.rex-tab:hover {
-  color: var(--text-primary);
-}
-
-.rex-tab[aria-selected="true"] {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.rex-tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  border-block-end: 3px solid var(--rex-green);
-}
-
-/* Accessible native switch with clean fallback */
-.rex-switch {
-  accent-color: var(--rex-green);
-  inline-size: 1.15rem;
-  block-size: 1.15rem;
-  margin: 0;
-  cursor: pointer;
-}
-
-.rex-switch:focus-visible {
-  outline: 3px solid var(--rex-green-deep);
-  outline-offset: 3px;
-}
-
-/* Copy confirmation status bubble */
-.rex-copy-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.rex-copy-tip {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--rex-green-deep);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-
-.rex-copy-tip[data-failed="true"] {
-  color: #dc2626;
-}
-
-.rex-copy-tip[data-visible="true"] {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rex-copy-tip {
-    transition: opacity 0.01ms;
+/* <html data-motion> says if things may move: the person's system, or the button on the home page. */
+[data-motion="on"] {
+  .forest-breath {
+    animation: forest-breath 32s ease-out both;
   }
+  .amber-breath {
+    animation: amber-breath 7s ease-in-out infinite alternate;
+  }
+  .floats {
+    animation: floats 6s ease-in-out infinite alternate;
+  }
+  .fog {
+    animation: drift 80s linear infinite;
+  }
+  .fog-near {
+    animation-duration: 46s;
+  }
+  .enter {
+    animation: enter 800ms cubic-bezier(0.2, 0.75, 0.25, 1) var(--delay) both;
+  }
+  .rex-comes {
+    animation: rex-comes 1.5s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+  .glint.enter {
+    animation:
+      enter 800ms cubic-bezier(0.2, 0.75, 0.25, 1) var(--delay) both,
+      glint 1.6s 1.7s ease-in-out both;
+  }
+  [data-reveal="wait"]:not(.no-rise) {
+    opacity: 0;
+  }
+  [data-reveal="in"]:not(.no-rise) {
+    animation: enter 700ms cubic-bezier(0.2, 0.75, 0.25, 1) var(--delay) both;
+  }
+  [data-reveal="in"] .glint {
+    animation: glint 1.6s 500ms ease-in-out both;
+  }
+  [data-reveal="wait"] .types {
+    clip-path: inset(0 100% 0 0);
+  }
+  [data-reveal="in"] .types {
+    display: inline-block;
+    vertical-align: top;
+    animation: types 420ms steps(18) calc(var(--i) * 340ms) both;
+  }
+  [data-reveal="in"] .crosses {
+    animation: crosses 1.1s 1.25s cubic-bezier(0.45, 0, 0.4, 1) both;
+  }
+  .btn-shine::after {
+    content: "";
+    position: absolute;
+    inset: -20% auto -20% 0;
+    width: 45%;
+    background: linear-gradient(100deg, transparent, rgb(255 248 220 / 0.75), transparent);
+    animation: shine 7s 2.5s ease-in-out infinite both;
+  }
+  .walks {
+    left: 0;
+    animation: walks 30s linear infinite;
+  }
+  .walks-rest {
+    animation-play-state: paused;
+  }
+  /* Dashboard: each of these ends by itself. */
+  .journey-step[aria-current="step"] > .journey-thing {
+    animation: nod 1.6s 500ms ease-in-out 3;
+  }
+  .journey-done {
+    animation: pops 420ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .beats {
+    animation: beats 1.4s ease-in-out 3;
+  }
+  .comes-in {
+    animation: comes-in 700ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+  .money {
+    animation: money 6s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+  }
+  .waits {
+    animation: waits 300ms 350ms both;
+  }
+  .idea > img {
+    transition: transform 260ms ease-out;
+  }
+  .idea:hover > img {
+    transform: translateY(-5px) scale(1.04);
+  }
+  .scene-on > .scene-moves {
+    animation: scene-moves 1.5s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+  }
+  .scene-paid.scene-on > .scene-moves {
+    animation: scene-paid 1.6s 250ms cubic-bezier(0.4, 0, 0.5, 1) both;
+  }
+  .scene-on > .scene-back {
+    animation: scene-back 1s 1.15s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+  }
+}
+@media (min-width: 64rem) {
+  [data-motion="on"] [data-reveal] > .crosses {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    left: calc(50% - 32px);
+    top: calc(50% - 32px);
+    width: 64px;
+    height: 64px;
+  }
+}
+@keyframes sheet-x {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 100%;
+  }
+}
+@keyframes sheet-y {
+  from {
+    background-position-y: 0%;
+  }
+  to {
+    background-position-y: 100%;
+  }
+}
+@keyframes drift {
+  to {
+    transform: translateX(-1600px);
+  }
+}
+@keyframes floats {
+  from {
+    transform: translateY(9px) rotate(-0.7deg);
+  }
+  to {
+    transform: translateY(-9px) rotate(0.8deg);
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+@keyframes rex-comes {
+  from {
+    opacity: 0;
+    transform: translateX(9%) scale(0.96);
+    filter: brightness(0.2);
+  }
+}
+@keyframes glint {
+  from {
+    background-position:
+      130% 0,
+      40% 20%;
+  }
+  to {
+    background-position:
+      -60% 0,
+      40% 20%;
+  }
+}
+@keyframes types {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes crosses {
+  from {
+    opacity: 0;
+    transform: translateX(-190px) scale(0.4) rotate(-200deg);
+  }
+  30%,
+  75% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(-46px) scale(1.15);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(170px) scale(0.5) rotate(200deg);
+  }
+}
+@keyframes shine {
+  0%,
+  72% {
+    transform: translateX(-120%);
+  }
+  88%,
+  100% {
+    transform: translateX(330%);
+  }
+}
+@keyframes walks {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+@keyframes scene-paid {
+  from {
+    opacity: 0;
+    transform: translate(-230%, 70%) scale(0.5) rotate(-60deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(-95%, -14%) scale(0.95) rotate(-20deg);
+  }
+  72% {
+    transform: translate(0, 0) scale(1.05);
+  }
+  85% {
+    transform: translate(0, 14%) scale(0.96, 0.9);
+  }
+}
+@keyframes nod {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes pops {
+  from {
+    transform: scale(0.3);
+  }
+}
+@keyframes beats {
+  50% {
+    opacity: 0.35;
+    transform: scale(1.25);
+  }
+}
+@keyframes comes-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+    background: #ffe3a6;
+  }
+}
+@keyframes money {
+  0% {
+    opacity: 0;
+    transform: translateY(-90px);
+  }
+  12%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes rex-comes {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes rex-dots {
+  from {
+    width: 0;
+  }
+}
+@keyframes rex-thinks {
+  to {
+    transform: rotate(-7deg) translateY(-2px);
+  }
+}
+@keyframes waits {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes scene-moves {
+  from {
+    opacity: 0;
+    transform: translate(-150%, 95%) scale(0.45) rotate(-24deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  62% {
+    transform: translate(16%, -12%) scale(1.06) rotate(5deg);
+  }
+}
+@keyframes scene-back {
+  from {
+    opacity: 0;
+    transform: translate(125%, -30%) scale(0.4) rotate(200deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-6%, 0) scale(1.05) rotate(-6deg);
+  }
+}
+@keyframes forest-breath {
+  from {
+    transform: scale(1.09);
+  }
+}
+@keyframes amber-breath {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0.95;
+  }
+}
+[data-motion="off"] {
+  scroll-behavior: auto;
+
+  * {
+    transition: none !important;
+  }
+}
+
+/* Lifts the logo from the forest and the slate. */
+.logo {
+  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.55));
 }

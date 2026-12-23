@@ -1,0 +1,18 @@
+Images of the Electrorex website. All third-party material is CC0 or public domain.
+
+Poly Haven (CC0, https://polyhaven.com)
+  forest.webp, forest-deep.webp        HDRI "misty_pines"
+  fern-a.webp, fern-b.webp             model "fern_02"
+  slate.webp                           texture "dark_rock_02"
+  limestone.webp, slab.webp, bone.webp texture "marble_rock_02"
+  strata.webp                          texture "cliff_side"
+  dinner.*                             textures "brown_mud_leaves_01" and "mossy_rock" (ground and rocks)
+  dinner.*, things/*                   HDRI "studio_small_09" (light of the studio)
+
+Made for this project, with the code of tools/art
+  amber-key.webp, fog.webp             drawn with code
+  things/*, dinner.webm, dinner.mp4, dinner.webp   modelled and filmed with code
+  rex-head.webp, rex-jaw.webp, rex-map.webp        cut from rex.webp
+Made for this project, with code
+  amber.webp, edge.webp
+  rex.webp                             cut from public/assets/asset-hero-electrorex.png
