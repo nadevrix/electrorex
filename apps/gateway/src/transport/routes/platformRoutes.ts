@@ -8,7 +8,7 @@ import type { DbClient } from "../../infra/db.js";
 import { parseFunctionSignature } from "../../modules/abi.js";
 import { createCommand } from "../../modules/commands.js";
 import { ingestDeviceEvent } from "../../modules/eventProcessor.js";
-import { assertDeviceUsable, loadDeviceByRoute } from "../../modules/hardwareAuth.js";
+import { assertDeviceUsable, loadDeviceByRoute, type HardwareDevice } from "../../modules/hardwareAuth.js";
 import { commandFrame, commandToApi, EVENT_COLUMNS, eventToApi, type CommandRow, type EventRow } from "../../modules/serializers.js";
 import { resolveUniqueSlug, sanitizeSlug } from "../../modules/slug.js";
 import type { TxWorker } from "../../modules/txWorker.js";
@@ -443,40 +443,56 @@ export async function registerPlatformRoutes(
     const body = (req.body ?? {}) as { isActive?: unknown };
     const isActive = typeof body.isActive === "boolean" ? body.isActive : !device.is_active;
     // A key may stop a board, but not undo it: whoever stole the key would undo what the owner stopped.
-    if (isActive && !device.is_active) requireOwner(req, "turn a paused board back on");
-    await db.query("UPDATE devices SET is_active = $2 WHERE id = $1", [device.id, isActive]);
+    // It is checked while writing, because the owner may be stopping it right now.
+    const { rowCount } = await db.query("UPDATE devices SET is_active = $2 WHERE id = $1 AND ($3 OR is_active OR NOT $2)", [
+      device.id,
+      isActive,
+      isOwnerSession(req),
+    ]);
+    if (!rowCount) requireOwner(req, "turn a paused board back on");
     return { ok: true, isActive };
   });
 
   app.post("/v1/devices/:id/policy", auth, async (req) => {
     const device = await loadDevice(req, (req.params as { id: string }).id);
     const body = (req.body ?? {}) as { dailyLimitEnabled?: unknown; maxDailyTx?: unknown; walletAccess?: unknown; dailySpendLimit?: unknown };
-    const enabled = typeof body.dailyLimitEnabled === "boolean" ? body.dailyLimitEnabled : device.daily_limit_enabled;
-    const cap = body.maxDailyTx === undefined ? device.max_daily_tx : Number(body.maxDailyTx);
-    if (!Number.isInteger(cap) || cap < 1 || cap > 1_000_000) throw new HttpError(400, "maxDailyTx must be 1..1000000.");
+    const enabled = typeof body.dailyLimitEnabled === "boolean" ? body.dailyLimitEnabled : null;
+    const cap = body.maxDailyTx === undefined ? null : Number(body.maxDailyTx);
+    if (cap !== null && (!Number.isInteger(cap) || cap < 1 || cap > 1_000_000)) throw new HttpError(400, "maxDailyTx must be 1..1000000.");
     // What the wallet may do is the owner's call, not something an API key can loosen.
     if (body.walletAccess !== undefined || body.dailySpendLimit !== undefined) requireOwner(req, "change what a wallet may do");
-    if ((device.daily_limit_enabled && !enabled) || cap > device.max_daily_tx) requireOwner(req, "raise the limit of a board");
-    const access = body.walletAccess ?? device.wallet_access;
-    if (access !== "OPEN" && access !== "LINKED_ONLY") throw new HttpError(400, "walletAccess must be OPEN or LINKED_ONLY.");
-    let spend = device.daily_spend_limit_wei;
-    if (body.dailySpendLimit === null) spend = null;
-    else if (body.dailySpendLimit !== undefined) {
+    const access = body.walletAccess ?? null;
+    if (access !== null && access !== "OPEN" && access !== "LINKED_ONLY") throw new HttpError(400, "walletAccess must be OPEN or LINKED_ONLY.");
+    let spend: string | null = null;
+    if (body.dailySpendLimit !== undefined && body.dailySpendLimit !== null) {
       if (typeof body.dailySpendLimit !== "string" || !/^\d{1,9}(\.\d{1,18})?$/.test(body.dailySpendLimit)) {
         throw new HttpError(400, 'dailySpendLimit must be an amount in text such as "0.05", or null for no limit.');
       }
       spend = parseEther(body.dailySpendLimit).toString();
     }
-    await db.query(
-      "UPDATE devices SET daily_limit_enabled = $2, max_daily_tx = $3, wallet_access = $4, daily_spend_limit_wei = $5 WHERE id = $1",
-      [device.id, enabled, cap, access, spend]
+    // Only what came is written, and a key may only make the limit stricter than it is at that moment.
+    const { rows } = await db.query<Pick<HardwareDevice, "daily_limit_enabled" | "max_daily_tx" | "wallet_access" | "daily_spend_limit_wei">>(
+      `UPDATE devices SET
+         daily_limit_enabled = COALESCE($2::boolean, daily_limit_enabled),
+         max_daily_tx = COALESCE($3::int, max_daily_tx),
+         wallet_access = COALESCE($4::text, wallet_access),
+         daily_spend_limit_wei = CASE WHEN $5::boolean THEN $6::numeric ELSE daily_spend_limit_wei END
+       WHERE id = $1
+         AND ($7::boolean OR (COALESCE($3::int, max_daily_tx) <= max_daily_tx AND (COALESCE($2::boolean, true) OR NOT daily_limit_enabled)))
+       RETURNING daily_limit_enabled, max_daily_tx, wallet_access, daily_spend_limit_wei`,
+      [device.id, enabled, cap, access, body.dailySpendLimit !== undefined, spend, isOwnerSession(req)]
     );
+    const now = rows[0];
+    if (!now) {
+      requireOwner(req, "raise the limit of a board");
+      throw new HttpError(404, "Device not found");
+    }
     return {
       ok: true,
-      dailyLimitEnabled: enabled,
-      maxDailyTx: cap,
-      walletAccess: access,
-      dailySpendLimit: spend === null ? null : formatEther(BigInt(spend)),
+      dailyLimitEnabled: now.daily_limit_enabled,
+      maxDailyTx: now.max_daily_tx,
+      walletAccess: now.wallet_access,
+      dailySpendLimit: now.daily_spend_limit_wei === null ? null : formatEther(BigInt(now.daily_spend_limit_wei)),
     };
   });
 

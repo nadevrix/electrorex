@@ -156,6 +156,28 @@ describe("keys", () => {
     assert.deepEqual([await set("kill", { isActive: true }, token), await set("policy", { maxDailyTx: 50 }, token)], [200, 200]);
   });
 
+  it("does not let an API key undo what the owner changes at that same moment", async () => {
+    const { apiKey } = (await api(ctx.app, "POST", `/v1/servers/${board.server.slug}/api-keys`, { token, body: { name: "erp" } })).body;
+    // The owner acts between the moment in which the request of the key reads the board and the one in which it writes.
+    const meanwhile = async (change: string, path: string, body: object) => {
+      const { query } = ctx.db;
+      ctx.db.query = (async (sql: string, params?: unknown[]) => {
+        if (/^UPDATE devices SET/.test(sql)) await query.call(ctx.db, `UPDATE devices SET ${change} WHERE id = $1`, [board.device.id]);
+        return query.call(ctx.db, sql, params);
+      }) as typeof query;
+      try {
+        return (await api(ctx.app, "POST", `/v1/devices/${board.device.id}/${path}`, { token: apiKey, body })).status;
+      } finally {
+        ctx.db.query = query;
+      }
+    };
+    assert.equal(await meanwhile("is_active = false", "kill", { isActive: true }), 403);
+    assert.equal(await meanwhile("max_daily_tx = 5", "policy", { maxDailyTx: 100 }), 403);
+    assert.equal(await meanwhile("wallet_access = 'LINKED_ONLY', daily_spend_limit_wei = 7", "policy", { maxDailyTx: 4 }), 200);
+    const { rows } = await ctx.db.query<Record<string, unknown>>("SELECT is_active, max_daily_tx, wallet_access, daily_spend_limit_wei::text AS spend FROM devices WHERE id = $1", [board.device.id]);
+    assert.deepEqual({ ...rows[0] }, { is_active: false, max_daily_tx: 4, wallet_access: "LINKED_ONLY", spend: "7" });
+  });
+
   it("does not repeat what a copied request asked for", async () => {
     const timestamp = Math.floor(Date.now() / 1000);
     const send = (body: object, at = timestamp) => hw(ctx.app, "POST", "/v1/hw/events", board.device.route, board.deviceSecret, body, { timestamp: at });
