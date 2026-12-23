@@ -9,7 +9,7 @@
 - `contracts/` — Smart contracts en Solidity (`Hardhat` + `viem`, layout `src/` compatible con Foundry).
 - `apps/gateway/` — Backend Fastify (Monolito modular en capas: `transport/` → `modules/` → `chain/` → `infra/`).
 - `apps/web/` — Panel Next.js App Router (mobile-first desde `360px`).
-- `packages/` — SDKs ligeros para hardware (`sdk-arduino`, `sdk-python`, `sdk-ts`, `s1-bridge`).
+- `packages/` — SDKs ligeros para hardware (`sdk-arduino`, `sdk-python`, `sdk-ts`, `bridge-node`).
 - `docs/` — Especificación técnica viva (`01` a `07`).
 
 ---

@@ -1,67 +1,69 @@
-# 01 · Visión, Arquitectura Lógica y Casos de Uso (`Electrorex v2 · Arbitrum`)
+# 01 · Idea y arquitectura
 
-> **Propósito:** Electrorex es una plataforma **Open Source de Wallets-as-a-Service (WaaS), Datos Inmutables y Ejecución de Smart Contracts en Arbitrum** diseñada específicamente para microcontroladores y electrónica física (`ESP8266`, `ESP32`, `Arduino`, `Raspberry Pi`).
+## 1. El problema
 
----
+Para comprar algo en una blockchain hace falta una wallet: guardar una llave, armar la transacción, firmarla, tener ETH para el gas y hablar con un nodo de la red. Una persona lo resuelve con una aplicación y un clic. Un microcontrolador no puede: le falta memoria, no tiene navegador y nadie está ahí para tocar "aceptar".
 
-## 1. Problema que Resuelve
+**Electrorex es esa wallet.** Cada placa tiene la suya, nosotros hacemos la parte pesada y la placa la maneja por completo con un SDK.
 
-Los equipos que desarrollan electrónica física + software para clientes B2B enfrentan tres barreras al conectar hardware con blockchain:
+Hay **un solo SDK, el de la placa**, en tres lenguajes: Arduino, Python y Node.js. La web o la app de cada quien no necesita nada nuestro: se encuentra con la placa en Arbitrum, por su contrato o por su dirección, como con cualquier wallet. La API para servidores es opcional y sirve para crear muchas placas de una vez o recibir avisos.
 
-1. **Los microcontroladores son livianos y no manejan Web3:** Un `ESP8266` (~80 KB RAM) o un `Arduino` no puede almacenar gas, construir transacciones ABI EVM ni manejar RPCs pesados. Solo puede enviar tramas cortas por Wi-Fi o Serial.
-2. **Una empresa desarrolla para múltiples clientes:** Una agencia o integrador IoT necesita aislar los dispositivos, API Keys, Webhooks y logs de cada cliente dentro de un mismo panel sin mezclar credenciales.
-3. **Los datos físicos necesitan ser descentralizados e integrables:** Cuando entra una moneda física en una expendedora o un sensor industrial mide un estado, ese hecho debe quedar **inmutable en blockchain** y disponible en tiempo real para que el sistema web del cliente o sus propios contratos reaccionen.
+## 2. Quién hace qué
 
----
+| Paso | Una persona | Una placa con Electrorex |
+| :--- | :--- | :--- |
+| Decidir | La persona | El código de la placa |
+| Preparar la transacción | La página web | El gateway |
+| Aprobar | Un clic | Los límites que puso el dueño |
+| Firmar y enviar | Su wallet | El gateway, con la llave de esa placa |
+| Pagar el gas | La persona | El relayer |
+| Pagar la compra | Su saldo | El saldo de la placa |
 
-## 2. Jerarquía del Sistema (`Empresa → Servidor → SP`)
-
-```text
-Cuenta Desarrolladora / Empresa (Org)
-│
-├── Servidor A ("maquinas-norte") ──► Red: Arbitrum One (o Arbitrum Sepolia)
-│   │                                  Aísla: Server Key · API Keys · Webhooks · Contratos · Eventos
-│   ├── SP1 (ESP8266 Wi-Fi)        ──► Wallet EVM única (0xA1...11) | 0 ETH en placa
-│   └── SP2 (Arduino USB → RPi)    ──► Wallet EVM única (0xB2...22) | 0 ETH en placa
-│
-└── Servidor B ("energia-planta") ──► Red: Arbitrum One
-    └── SP1 (ESP32 Wi-Fi)          ──► Wallet EVM única (0xC3...33) | 0 ETH en placa
+```mermaid
+flowchart LR
+    P["Placa<br/>board.wallet.call(...)"] -->|HTTPS o WebSocket| G["Gateway<br/>revisa límites, firma, envía"]
+    A["Arduino"] -->|cable| B["Módulo Wi-Fi o computadora"] --> G
+    X["Cualquier otro aparato o servidor"] --> G
+    G -->|"transacción, gas pagado"| W["Wallet de la placa<br/>en Arbitrum"]
+    W --> T["Tiendas, tokens y NFT<br/>de terceros"]
+    D["Dueño, en el panel"] -->|"carga, límites, pausa"| G
 ```
 
-- **Cuenta Empresa (`Org`):** Administra uno o varios proyectos/clientes.
-- **Servidor (`Server`):** Contenedor lógico aislado por cliente (`$0` en blockchain). Tiene una **`Server Key`** (`srv_live_...`), sus propias **`API Keys`** (`erx_live_...`), **`Webhooks`**, contratos vinculados y vista aislada de eventos.
-- **Microcontrolador (`SP` / Nodo):** Cada dispositivo físico recibe **su propia Wallet EVM (`0x...`)** creada gratis (`$0.00`, sin renta de cuentas). Dos `SP` que comparten la misma `Server Key` o el mismo puente USB local siempre firman y aparecen separados on-chain con su propia dirección `0x...`.
+## 3. Qué puede hacer una placa
 
----
+| Con el SDK | Para qué |
+| :--- | :--- |
+| `address()`, `balance()` | Mostrar su dirección y saber cuánto tiene |
+| `send()` | Pagar en ETH o con un token |
+| `sendNft()` | Entregar un NFT |
+| `call()` | Usar cualquier contrato: comprar, vender, votar, crear un token |
+| `read()` | Consultar un precio o un dato, gratis |
+| `sign()` | Demostrar que un mensaje es suyo |
 
-## 3. Dos Transportes Físicos, Una Sola Lógica
+Como complemento, puede registrar un dato en Arbitrum (`recordEvent`) y recibir órdenes de su dueño (`onCommand`).
 
-1. **Conexión Directa (`ESP8266` / `ESP32` por Wi-Fi):**
-   - El chip habla directo con Electrorex vía `HTTPS` o `WSS` autenticándose con la `Server Key` del cliente + su identificador de ruta (`<org>/<server>/<sp>`), o con su `Device Secret` individual (`sec_live_...`).
-2. **Conexión vía Puente Local (`Arduino` / `STM32` / sensores por USB-Serial / RS-485 → `Raspberry Pi` / `Linux`):**
-   - Múltiples placas sin Wi-Fi envían sus lecturas por cable al servidor local, y el puente reenvía a Electrorex usando la `Server Key` indicando exactamente qué `SP` generó el evento.
+La wallet es normal: cualquiera puede enviarle dinero, tokens o NFT desde la suya.
 
-En **ambos casos**, Electrorex identifica al `SP` exacto y ejecuta la acción en **Arbitrum** usando **la wallet única de ese `SP`**.
+## 4. Cómo se organiza
 
----
+```text
+Cuenta
+└── Proyecto ("Kioscos del centro")     contratos aprobados · API keys · avisos
+    ├── Placa ("Entrada")    ESP32      wallet 0xA1…11
+    └── Placa ("Patio")      Arduino    wallet 0xB2…22
+```
 
-## 4. Capacidades del `SP` en Arbitrum (Sin pagos USDC complejos por ahora)
+- **Conexión directa** (ESP32, ESP8266, Raspberry Pi): la placa habla por internet con su propio secreto.
+- **Por cable** (Arduino Uno, Nano, Mega): un módulo Wi-Fi o una computadora le presta internet. La placa no guarda ningún secreto y aun así maneja su propia wallet completa: paga, cobra, lee contratos y firma.
+- **Cualquier otro aparato o servidor**: si puede mandar un mensaje por internet, puede tener una wallet. El panel le da la dirección, su ruta, su clave y los mensajes listos para copiar.
 
-Electrorex v2 se enfoca al 100% en que la electrónica física tenga **datos verificables y acceso programable a Smart Contracts**:
+## 5. Ejemplos
 
-1. **`RECORD_DATA` (Descentralización de Eventos y Ventas Físicas):**
-   - El chip reporta un hecho físico (moneda física insertada en expendedora, estado diario de maquinaria, lectura certificada de campo) con concepto, valor y metadata libre en JSON.
-   - Electrorex ancla el evento en Arbitrum bajo la identidad del `SP`, guarda el recibo indexado por Servidor y dispara el Webhook al sistema del cliente.
-2. **`CALL_CONTRACT` (Contratos Propios del Cliente):**
-   - El cliente puede registrar su propio Smart Contract de Arbitrum en su Servidor (con sus funciones permitidas / ABI).
-   - El microcontrolador envía una orden simple (`intent`), y Electrorex ejecuta esa función en el contrato del cliente usando la wallet de ese `SP` (ej. actualizar inventario on-chain, registrar o mintear un activo RWA, activar una regla automática).
-3. **`CMD → ACK` (Control Remoto Bidireccional):**
-   - El sistema web del cliente (vía API Key) o un evento on-chain en Arbitrum puede enviar una orden física al `SP` por `WSS` con expiración corta (`TTL`) y recibir confirmación `ACK`.
+- **Una máquina que compra lo que le falta:** el kiosco consulta el precio de un repuesto y lo compra solo.
+- **Una máquina que cobra y entrega:** la expendedora recibe el pago en su dirección y entrega el producto y un NFT.
+- **Aparatos que se pagan entre sí:** un cargador le cobra a un robot; un sensor vende sus lecturas.
+- **Objetos con premio:** un juguete o una escultura regala un NFT a quien lo encuentra.
 
----
+## 6. Modelo de negocio
 
-## 5. Casos de Uso Objetivo (Limpios y Universales)
-
-- **Comercio Autónomo y Máquinas Expendedoras:** Monederos físicos, lavanderías automáticas, dispensadores y kioscos que descentralizan cada venta física en Arbitrum en tiempo real para evitar alteración de caja y conectar su ERP vía Webhooks.
-- **Telemetría, Energía e Infraestructura:** Medidores inteligentes, estaciones solares, sensores de cadena de frío y controladores industriales que registran estados diarios o alertas críticas directamente en blockchain.
-- **Sistemas RWA y Activos de Terceros:** Plataformas externas (agro, trazabilidad logística, certificación industrial) que conectan sus sensores/balanzas a Electrorex para alimentar sus propios Smart Contracts en Arbitrum.
+Un fijo mensual por placa, con un número de transacciones incluidas y créditos para quien se pase. En la red de prueba es gratis. Los cobros todavía no están programados.

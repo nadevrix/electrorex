@@ -3,9 +3,20 @@ packages:
   - "packages/*"
   - "contracts"
 
+# Native dependencies allowed to run install scripts.
+allowBuilds:
+  "@serialport/bindings-cpp": true
+  bufferutil: true
+  esbuild: true
+  sharp: true
+  workerd: true
+  utf-8-validate: true
+
+# pnpm < 11
 onlyBuiltDependencies:
   - "@serialport/bindings-cpp"
   - "bufferutil"
   - "esbuild"
   - "sharp"
+  - "workerd"
   - "utf-8-validate"

@@ -1,41 +1,55 @@
-# AGENTS.md — Guía Operativa y Contexto de Electrorex (v2 · Arbitrum)
+# AGENTS.md: guía rápida de Electrorex
 
-> **Propósito de este archivo:** Servir como índice de arranque rápido tanto para el equipo humano como para asistentes de IA. Cuando el sistema crezca o haya dudas de arquitectura, **lee primero la documentación en `docs/` antes de modificar código**.
+> Punto de partida para el equipo y para asistentes de IA. Si hay dudas, **lee `docs/` antes de cambiar el código**.
 
-## 1. Resumen en 60 Segundos
+## 1. Qué es, en 60 segundos
 
-**Electrorex** es una plataforma Open Source de **WaaS (Wallet-as-a-Service), Datos Inmutables y Ejecución de Smart Contracts en Arbitrum** diseñada para microcontroladores y electrónica física (`ESP8266`, `ESP32`, `Arduino`, `Raspberry Pi`).
+**Electrorex da una wallet a cada microcontrolador.** La placa es la usuaria: tiene una sola wallet en Arbitrum, siempre la misma, y con el SDK hace lo que haría una persona: pagar, comprar, vender, enviar tokens y NFT, usar contratos de otros y firmar mensajes.
 
-- **Qué es:** Un puente agnóstico que dota a cada microcontrolador físico (`SP`) de **su propia Wallet EVM (`0x...`) en Arbitrum (`$0.00` crear y mantener)** para que un chip liviano pueda descentralizar eventos físicos (`RECORD_DATA`), ejecutar funciones en contratos propios del cliente (`CALL_CONTRACT`) y recibir órdenes remotas (`CMD → ACK`), operando con **`0 ETH`** en la placa.
-- **Dónde vive Solidity vs C++/Python/Node:**
-  - **Solidity (Hardhat / Foundry-compatible):** Únicamente en los contratos desplegados en **Arbitrum Sepolia / Arbitrum One** (`contracts/`).
-  - **C/C++ (`ESP8266`/`ESP32`/`Arduino`) o Python/Node (`Raspberry Pi`/Linux):** En el hardware o puente local del cliente. El técnico electrónico nunca programa Solidity ni maneja RPCs.
-- **Wallet por Microcontrolador, Aislamiento por Servidor:** Cada **Servidor** representa un cliente/proyecto (ej. `maquinas-norte`), aísla **API Keys** (`erx_live_...`), **Webhooks**, **Contratos vinculados** y **`Server Key`** (`srv_live_...`); dentro del Servidor, **cada `SP` (`sp1`, `sp2`) posee su propia `deviceWallet` EVM (`0x...`)**.
-- **Arquitectura e Infraestructura:** Monorepo (`pnpm workspaces`), backend **Monolito Modular en Capas** (`apps/gateway`: `transport` → `modules` → `chain/arbitrum` → `infra`), frontend **Next.js mobile-first** (`apps/web`), base de datos **PostgreSQL en Neon (`aws-us-east-1`)** y despliegue en **Render (`virginia`)** con dominios limpios.
+- **La placa pide y nosotros firmamos.** Un ESP8266 o un Arduino no pueden manejar una wallet, así que el gateway guarda la llave cifrada, prepara la transacción, la firma y la envía. En la placa queda una línea: `board.wallet.send(shop, "0.01")`.
+- **La red la pagamos nosotros; lo que compra lo paga la placa.** El relayer cubre el gas. Las compras salen del saldo de la wallet, que carga el dueño.
+- **Los contratos son de terceros.** Tiendas, tokens y NFT los crean otros. Los contratos de `contracts/src/` son piezas internas: hacen que la placa sea `msg.sender` sin tener gas.
+- **El dueño pone los límites:** gasto diario, cantidad de acciones, "solo contratos aprobados" y pausa.
+- **Red:** Arbitrum Sepolia ahora, Arbitrum One después.
 
-## 2. Reglas de Documentación e Higiene (Obligatorias)
+Registrar datos (`recordEvent`), recibir órdenes (`CMD → ACK`) y los webhooks siguen disponibles, como complemento de la wallet.
 
-1. **Documentación primero:** No se implementa un módulo nuevo ni se cambia un esquema/protocolo sin actualizar antes el documento correspondiente en `docs/`.
-2. **Fuente única de verdad:** Si código y documentación divergen, la discrepancia debe resolverse de inmediato actualizando el doc o corrigiendo el código.
-3. **GitHub limpio y cero secretos:** Nunca subir llaves privadas, API keys (Render, Neon, RPCs), credenciales o archivos de build (`dist/`, `.next/`, `out/`).
-4. **Mobile-first y precisión de datos:** Toda vista en `apps/web` debe ser responsive desde `360px` (sin desbordes horizontales por llaves o hashes largos) y mostrar únicamente datos reales consistentes con el backend.
+## 2. Palabras
 
-## 3. Mapa de Documentación (Ir al Grano)
+| En pantalla | En la API y el código | Qué es |
+| :--- | :--- | :--- |
+| Board | `device`, `SP` | Un microcontrolador con su wallet |
+| Project | `server` | Grupo de placas que comparten contratos, API keys y webhooks |
+| Order | `command` (`CMD`) | Algo que se le pide a la placa |
+| Activity | `event` | Algo que la placa hizo |
 
-| Si necesitas entender o tocar... | Lee este archivo |
+## 3. Reglas de trabajo
+
+1. **Documentación primero.** Un protocolo, esquema o módulo nuevo se escribe en `docs/` antes que en el código. Si no coinciden, uno de los dos está mal y se corrige.
+2. **Cero secretos en Git:** ni llaves, ni credenciales, ni archivos generados.
+3. **Móvil primero:** toda pantalla funciona desde 360 px sin desbordarse.
+4. **Solo datos reales en pantalla.** Nunca se finge un pago: sin conexión a Arbitrum, la wallet responde `503`.
+5. **Errores en palabras:** qué pasó y qué hacer. "Not enough ETH: the wallet has 0.09 and this needs 5".
+
+## 4. Mapa de documentos
+
+| Para tocar… | Lee |
 | :--- | :--- |
-| Visión v2, jerarquía `Org/Server/SP`, capacidades y casos de uso | [docs/01-vision-y-arquitectura.md](./docs/01-vision-y-arquitectura.md) |
-| Protocolo `HTTPS`/`WSS`, Nivel 1 (`HMAC`) vs Nivel 2 (`ECDSA`), `CMD/ACK` | [docs/02-protocolo-hardware-y-seguridad.md](./docs/02-protocolo-hardware-y-seguridad.md) |
-| Contratos Solidity en Arbitrum, roles de custodia y Relayer `0 ETH` | [docs/03-arbitrum-contratos-y-custodia.md](./docs/03-arbitrum-contratos-y-custodia.md) |
-| Monolito modular en capas, APIs REST, Panel ampliado y SDKs | [docs/04-plataforma-apis-y-sdks.md](./docs/04-plataforma-apis-y-sdks.md) |
-| Stack definitivo, Neon + Render (`virginia`), dominios y Roadmap v2 | [docs/05-stack-tecnologico-y-roadmap.md](./docs/05-stack-tecnologico-y-roadmap.md) |
-| Glosario de términos del sistema | [docs/06-glosario.md](./docs/06-glosario.md) |
-| Identidad visual, correcciones móvil, panel ampliado y plan de assets | [docs/07-identidad-visual-y-ux.md](./docs/07-identidad-visual-y-ux.md) |
+| Idea, piezas y casos de uso | [01-vision-y-arquitectura.md](./docs/01-vision-y-arquitectura.md) |
+| Cómo habla una placa con el gateway (norma, byte por byte) | [02-hardware-protocol.md](./docs/02-hardware-protocol.md) |
+| Seguridad del hardware, explicada | [02-protocolo-hardware-y-seguridad.md](./docs/02-protocolo-hardware-y-seguridad.md) |
+| Contratos, custodia y cómo agregar otra red | [03-arbitrum-contratos-y-custodia.md](./docs/03-arbitrum-contratos-y-custodia.md) |
+| API REST y webhooks (referencia) | [04-platform-api.md](./docs/04-platform-api.md) |
+| Capas del backend y SDK | [04-plataforma-apis-y-sdks.md](./docs/04-plataforma-apis-y-sdks.md) |
+| Tecnologías, publicación y próximos pasos | [05-stack-tecnologico-y-roadmap.md](./docs/05-stack-tecnologico-y-roadmap.md) |
+| Glosario | [06-glosario.md](./docs/06-glosario.md) |
+| Diseño, menús y textos | [07-identidad-visual-y-ux.md](./docs/07-identidad-visual-y-ux.md) |
 
-## 4. Invariantes del Sistema (No Romper Nunca)
+## 5. Lo que nunca se rompe
 
-1. **1 Servidor = 1 Cliente aislado · 1 `SP` = 1 Wallet EVM (`0x...`) única:** Todo Servidor aísla sus API Keys, Webhooks, Contratos y Server Key; dentro de él, cada `SP` firma y actúa en Arbitrum con su dirección `0x...` propia.
-2. **Hardware a `0 ETH`:** Ningún microcontrolador necesita saldo ETH para operar; el Relayer / Paymaster gestiona el gas bajo cuotas y límites anti-abuso.
-3. **Separación de custodia (`Owner` vs `Device` vs `Relayer`):** El `SP` registra datos y ejecuta llamadas autorizadas, pero solo el `Owner` controla permisos, `whitelist` de contratos y retiros.
-4. **Cero fricción para el técnico electrónico:** Los SDKs (`ESP8266`, `ESP32`, `Arduino Serial`, `Python`, `Node.js`) conectan con `Server Key` + ruta de cada `SP` (o `Device Secret`) sin librerías pesadas en chips chicos.
-5. **Tolerancia a fallos físicos e idempotencia estricta:** Llave `(route, event_id)`, respuesta rápida `202 ACCEPTED` con confirmación asíncrona en Arbitrum, TTL en comandos `CMD` y `boot_epoch` anti-replay.
+1. **Una placa, una wallet.** Cambiar el secreto de la placa no cambia su dirección ni su saldo.
+2. **Cada proyecto está aislado:** nadie ve ni toca placas de otro.
+3. **La placa no necesita ETH para el gas.** El relayer lo paga, con topes.
+4. **Tres llaves separadas:** la de la placa actúa, la del dueño decide los límites y la del relayer solo paga gas.
+5. **Un `event_id`, una transacción.** Reintentar nunca paga dos veces.
+6. **La placa no sabe en qué red está.** Las redes viven en `apps/gateway/src/config/networks.ts`.

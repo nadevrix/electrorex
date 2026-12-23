@@ -1,0 +1,55 @@
+{
+  "description": "Canonical protocol test vectors for Electrorex v2 (see docs/02-hardware-protocol.md). Every SDK must reproduce these values.",
+  "http_signed_request": {
+    "secret": "sec_live_000102030405060708090a0b0c0d0e0f1011",
+    "route": "alice/vending-north/sp1",
+    "method": "POST",
+    "path": "/v1/hw/events",
+    "timestamp": 1767225600,
+    "body": "{\"event_id\":\"evt_test_1\",\"kind\":\"CASH_SALE\",\"subject\":\"slot-1\",\"value\":\"-3.25\",\"unit\":\"BOB\",\"data_json\":\"{\\\"source\\\":\\\"COIN_ACCEPTOR\\\",\\\"pulses\\\":5}\"}",
+    "canonical": "1767225600.POST./v1/hw/events.alice/vending-north/sp1.{\"event_id\":\"evt_test_1\",\"kind\":\"CASH_SALE\",\"subject\":\"slot-1\",\"value\":\"-3.25\",\"unit\":\"BOB\",\"data_json\":\"{\\\"source\\\":\\\"COIN_ACCEPTOR\\\",\\\"pulses\\\":5}\"}",
+    "signature_hex": "67001f826fcd6b6ff9b01891a96877f14a73c264cd092e405da5ad93633c4fd9"
+  },
+  "ws_auth": {
+    "secret": "sec_live_000102030405060708090a0b0c0d0e0f1011",
+    "route": "alice/vending-north/sp1",
+    "challenge": "00112233445566778899aabbccddeeff",
+    "sig_hex": "4eb2a3fd6f7839ac2443b0b49f5cbdf081e4afe9423653eafa78d71d7958cc1e"
+  },
+  "edge_record_event": {
+    "private_key": "0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318",
+    "device_wallet": "0x2c7536E3605D9C16a7a3D7b1898e529396a65c23",
+    "owner": "0x1111111111111111111111111111111111111111",
+    "route": "alice/vending-north/sp1",
+    "route_hash": "0x3335508684600ccd63044e24092693939ffbd3a4b3c35b05939c201cc251b010",
+    "device_id": "0xa328fce841c1d5a31cf6f9dd743905f3b754cfcc6101f6bba9ea81d68dac16ab",
+    "domain": {
+      "name": "ElectrorexRegistry",
+      "version": "2",
+      "chainId": 421614,
+      "verifyingContract": "0x2222222222222222222222222222222222222222"
+    },
+    "input": {
+      "kind": "CASH_SALE",
+      "subject": "slot-1",
+      "value": "-3.25",
+      "unit": "BOB",
+      "data_json": "{\"source\":\"COIN_ACCEPTOR\",\"pulses\":5}",
+      "nonce": 42,
+      "deadline": 1767229200
+    },
+    "message": {
+      "deviceId": "0xa328fce841c1d5a31cf6f9dd743905f3b754cfcc6101f6bba9ea81d68dac16ab",
+      "kind": 0,
+      "subjectHash": "0xc353014cda2a538139ac8e1dfd60b5066f6001c71aef99687ba8a29690cd6536",
+      "value": "-325",
+      "decimals": 2,
+      "unit": "BOB",
+      "payloadHash": "0xcd2895d2336afefcdef7bdd169b378419cd3707f3e40d9f3133df1fd533a59d3",
+      "nonce": "42",
+      "deadline": "1767229200"
+    },
+    "eip712_digest": "0x07187483a069711d0a834050683c5bff7c8954b9ed3a4b946c17b7b22ead6b6a",
+    "signature": "0x836a7c339faf8a2e638b26ff732246042f7d6ead21de67aadc0cfd2738254b5729ab70ea63d088a9fd3579439266807a3d085920663c94eced75d2c957325d891c"
+  }
+}

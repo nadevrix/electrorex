@@ -13,6 +13,8 @@ node_modules/
 dist/
 build/
 .next/
+.wrangler/
+.dev.vars
 out/
 .turbo/
 coverage/
@@ -32,3 +34,6 @@ __pycache__/
 # OS / Logs
 .DS_Store
 *.log
+
+# Picture workshop (tools/art)
+tools/art/.work/

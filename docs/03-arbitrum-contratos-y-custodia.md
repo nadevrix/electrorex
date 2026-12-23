@@ -1,76 +1,56 @@
-# 03 · Contratos Solidity en Arbitrum, Wallets EVM y Custodia (`Electrorex v2`)
+# 03 · Contratos en Arbitrum y custodia
 
-> **Decisión clave:** La capa on-chain usa **Solidity (EVM estándar) sobre Arbitrum**, priorizando **Arbitrum One** (producción) y **Arbitrum Sepolia** (pruebas). Base u otras L2s EVM quedan compatibles para fases futuras usando las mismas wallets `0x...`.
+Los contratos de `contracts/src/` son piezas internas: el usuario no los ve ni los configura. Las tiendas, los tokens y los NFT que usa una placa son de otros.
 
----
+## 1. Dos piezas
 
-## 1. Economía EVM: `$0.00` Crear y Mantener Wallets
+| Contrato | Para qué |
+| :--- | :--- |
+| `ElectrorexDeviceAccount` | Hace que la wallet de la placa actúe sin tener gas. Con EIP-7702, la dirección de la placa usa este código: comprueba su firma y ejecuta la acción. El contrato de destino ve `msg.sender = wallet de la placa`. También le permite recibir NFT. |
+| `ElectrorexRegistry` | Guarda quién es el dueño de cada placa y sus reglas (activa o en pausa, a qué contratos puede llamar), y emite los registros de datos. |
 
-En **Arbitrum (EVM)**:
-1. **Generar una wallet `0x...` cuesta `$0.00`:** El algoritmo `secp256k1` produce la dirección offline sin necesidad de activar cuentas on-chain.
-2. **Mantener una wallet en el tiempo cuesta `$0.00`/mes:** No existe renta por almacenamiento ni por recibir tokens ERC-20.
-3. **Misma dirección en toda EVM:** Si más adelante un Servidor habilita **Base** además de **Arbitrum**, la dirección `0x...` del `SP` es exactamente la misma (solo cambian balances, nonces y el gas del Relayer por red).
-4. **Registro ligero (*Lazy / Minimal Storage*):** Crear un `SP` en el dashboard cuesta **`$0.00`** de gas hasta que realmente firma su primer evento o interactúa on-chain.
+Ninguno tiene administrador ni se puede actualizar. Crear una wallet no cuesta nada: la placa se inscribe con su primera acción.
 
----
+## 2. Tres llaves
 
-## 2. Separación Estricta de Roles (Modelo Sin Custodia Abusiva)
-
-Para que el sistema sea seguro en producción con clientes reales, se separan 3 roles:
-
-| Rol | Quién lo controla | Qué puede hacer | Qué NO puede hacer |
+| Llave | Quién la tiene | Puede | No puede |
 | :--- | :--- | :--- | :--- |
-| **`Owner`** | Wallet del **Cliente** (ej. MetaMask / Safe) o cuenta administradora asignada por él | Pausar/activar dispositivos, autorizar contratos permitidos (`whitelist`), cambiar destino de retiro y retirar fondos. | — |
-| **`Device (SP)`** | Llave `0x...` única del microcontrolador (custodiada cifrada en Gateway o en el chip en Nivel 2) | Registrar eventos (`RECORD_DATA`), confirmar `ACK` y ejecutar llamadas permitidas (`CALL_CONTRACT`). | No puede retirar fondos hacia direcciones no autorizadas por el `Owner`. |
-| **`Relayer / Fee Payer`** | Wallet patrocinadora de **Electrorex** en Arbitrum | Pagar el gas de Arbitrum para que el microcontrolador opere siempre con **`0 ETH`**. | No puede falsificar firmas en Nivel 2 ni apropiarse de activos del cliente. |
+| **Placa** | El gateway, cifrada (AES-256-GCM) | Actuar con su wallet | Saltarse la pausa ni la lista de contratos del dueño |
+| **Dueño** | `PLATFORM_OWNER_PRIVATE_KEY`, en nombre del cliente | Pausar, cambiar la llave de la placa, autorizar contratos | Firmar por la placa |
+| **Relayer** | `RELAYER_PRIVATE_KEY` | Pagar el gas | Usar el dinero de las placas |
 
----
+En producción son tres llaves distintas. **Antes de manejar dinero real** hay que sacar `MASTER_KEY` del entorno del servidor y ponerla en un servicio de llaves (KMS), y auditar los contratos.
 
-## 3. Cómo Opera un `SP` con `0 ETH` en Arbitrum
+## 3. Reglas de la wallet
 
-En EVM una wallet normal (`EOA`) necesita ETH para pagar su propio gas. Para mantener la regla invariante de **`0 ETH` en el hardware**, la arquitectura usa dos mecanismos complementarios:
+- **Abierta (por defecto):** el dueño autoriza `ANY_TARGET` una sola vez y la placa puede actuar sobre cualquier dirección, salvo el propio registro.
+- **Solo contratos aprobados:** se retira `ANY_TARGET` y se autoriza cada contrato por separado. Se cumple también dentro del contrato, no solo en el gateway.
+- **Límites del gateway:** ETH en 24 horas, acciones por día y gas por transacción. Los envíos que hace el dueño desde el panel no cuentan.
 
-1. **Meta-Transacciones (`EIP-712` + `Relayer`) para el Contrato Core (`ElectrorexRegistry.sol`):**
-   - La wallet del `SP` firma off-chain un mensaje estructurado `EIP-712` (`deviceId`, `nonce`, `item/subject`, `payloadHash`).
-   - El **Relayer** de Electrorex envía la transacción a Arbitrum pagando el gas; el contrato verifica `ecrecover` contra la `deviceWallet` autorizada y emite el evento on-chain.
-2. **Smart Account (`ERC-4337` / `EIP-7702`) + `Paymaster` (o Proxy Autorizado) para `CALL_CONTRACT` externo:**
-   - Cuando el hardware debe interactuar con **contratos de terceros** que no soportan meta-transacciones (ej. el contrato de tokens o inventario del cliente), un **Paymaster** o módulo de cuenta inteligente permite que el `SP` actúe con `msg.sender` propio mientras Electrorex patrocina el gas bajo reglas estrictas de cuota.
+## 4. Firmas
 
----
+Los mensajes son EIP-712, con fecha de vencimiento y un número que no se repite. Los tipos exactos están en [02-hardware-protocol.md §5](./02-hardware-protocol.md).
 
-## 4. Diseño del Contrato `ElectrorexRegistry.sol` (Optimizado para Gas L2)
+## 5. Tienda de ejemplo
 
-En Solidity, escribir en `storage` cuesta mucho más que emitir `event` logs. Por ello el contrato almacena únicamente lo mínimo indispensable:
+`contracts/src/examples/DemoStore.sol` es una tienda de terceros: quien paga el precio recibe un NFT como comprobante, sea persona o placa. No depende de Electrorex. `CoinCredit.sol` es un token de ejemplo que solo pueden crear las máquinas autorizadas.
 
-### Estado Mínimo (`mapping(bytes32 routeHash => DeviceConfig)`)
-- `address owner` — Dueño del dispositivo/servidor.
-- `address deviceWallet` — Dirección EVM (`0x...`) única de ese `SP`.
-- `uint64 nonce` — Contador monótono anti-replay on-chain.
-- `bool isActive` — Kill Switch on-chain.
+## 6. Publicar
 
-### Funciones Principales (`contracts/src/ElectrorexRegistry.sol`)
-1. `registerDevice(bytes32 routeHash, string route, address deviceWallet)` y `registerDeviceWithSig(...)` — Registro explícito o autorizado vía `EIP-712` del `Owner`.
-2. `bootstrapAndRecordEventWithSig(...)` — Registro *lazy* (`$0` al crear el `SP` en la web) + primer evento en una sola transacción pagada por el `Relayer`.
-3. `recordEventWithSig(...)` — Verifica firma `EIP-712` de `deviceWallet`, incrementa `nonce` y emite el log indexable:
-   ```solidity
-   event DeviceDataRecorded(
-       bytes32 indexed routeHash,
-       address indexed deviceWallet,
-       uint8 indexed kind,
-       bytes32 subjectHash,
-       uint256 numericValue,
-       string unit,
-       bytes32 payloadHash,
-       uint64 nonce
-   );
-   ```
-4. `setDevicePolicy(...)` / `setContractWhitelist(...)` (y variantes `*WithSig`) — Solo `owner`: Kill Switch (`isActive`), rotación de `deviceWallet` y autorización explícita de contratos externos.
-5. `executeContractIntentWithSig(...)` — Ejecución controlada hacia contratos externos autorizados en `whitelist` por el `owner`, protegida con `nonReentrant`.
+```bash
+DEPLOYER_PRIVATE_KEY=0x... pnpm --filter @electrorex/contracts deploy:sepolia
+```
 
----
+Guarda las direcciones en `contracts/deployments/<red>.json`, de donde las toma el gateway. También se pueden fijar por variables (§7).
 
-## 5. Despliegues Verificados
+> El registro publicado antes en Arbitrum Sepolia (`0xd5acc458ebce052339491ef8f4c86e41897a02e0`) es de una versión anterior y **no sirve** con este código. Hay que publicar los dos contratos de nuevo.
 
-| Red | Chain ID | Contrato `ElectrorexRegistry` | Relayer Testnet | Explorador |
-| :--- | :--- | :--- | :--- | :--- |
-| **Arbitrum Sepolia** | `421614` | `0xd5acc458ebce052339491ef8f4c86e41897a02e0` | `0xfadd71bE794B5e2ee051e1291E1b3Bce80Fd0bCe` | [Ver en Sepolia Arbiscan](https://sepolia.arbiscan.io/address/0xd5acc458ebce052339491ef8f4c86e41897a02e0) |
+## 7. Agregar otra red de Arbitrum
+
+Las redes salen de una sola lista, `apps/gateway/src/config/networks.ts`. Para sumar otra:
+
+1. Agregarla a esa lista: nombre, RPC, explorador y tokens conocidos.
+2. Agregarla a `contracts/hardhat.config.ts` y publicar con `scripts/deploy.ts`.
+3. Definir sus variables, derivadas del nombre: `arbitrum-sepolia` → `REGISTRY_ADDRESS_ARBITRUM_SEPOLIA`, `DEVICE_ACCOUNT_ADDRESS_ARBITRUM_SEPOLIA` y `ARBITRUM_SEPOLIA_RPC_URL`.
+
+La red necesita EIP-7702. Una placa conserva su dirección en todas, y los SDK no cambian: la placa no sabe en qué red está.
