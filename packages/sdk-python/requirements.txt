@@ -1,3 +1,8 @@
-# Sin dependencias externas para el cliente HTTP/HMAC base (`electrorex.py`).
-# Solo instala pyserial si usaras el puente USB-Serial desde Raspberry Pi / Linux:
+# electrorex.py itself needs only the Python standard library (Python >= 3.9).
+
+# USB-serial bridge (raspberry_bridge_usb.py):
 pyserial>=3.5
+
+# Optional: Level 2 edge signing (EDGE_ECDSA) and compute_device_id().
+# Uncomment or install separately with: pip install "eth-account>=0.10"
+# eth-account>=0.10

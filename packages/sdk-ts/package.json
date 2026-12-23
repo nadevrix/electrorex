@@ -1,14 +1,45 @@
 {
   "name": "@electrorex/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "description": "Electrorex SDK for boards that run Node.js: a wallet on Arbitrum that the board controls by itself. Also a client to manage many boards from a server.",
+  "license": "MIT",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "electrorex",
+    "arbitrum",
+    "iot",
+    "esp32",
+    "raspberry-pi",
+    "eip-712",
+    "wallet-as-a-service"
+  ],
   "scripts": {
-    "build": "tsc"
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "test": "pnpm run build && node --test test/",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
     "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "viem": "^2.58.8"
   }
 }
