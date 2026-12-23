@@ -23,8 +23,8 @@ export default function HomePage() {
           Give your board <br className="hidden sm:block" />a wallet
         </h1>
         <p className="enter mt-6 max-w-[34rem] text-lg leading-relaxed text-bone sm:text-xl" style={wait(260)}>
-          Your microcontroller decides when to pay, charge, buy or sign, and does it by itself. We keep the key, pay the
-          network fee and send it to Arbitrum.
+          Your microcontroller can pay, get paid and buy things on its own, all on Arbitrum. We keep its key safe and cover
+          the network fees. Tell Rex, our AI, what you want to build, and it writes the code.
         </p>
         <div className="enter mt-8 flex flex-wrap gap-4" style={wait(420)}>
           <Link href="/register" className="btn btn-amber btn-shine px-6 text-base">
@@ -52,7 +52,7 @@ export default function HomePage() {
           <Reveal className="mt-16 sm:mt-24">
             <h3 className="text-2xl font-extrabold text-bone sm:text-3xl">Two boards, one line each</h3>
             <p className="mt-3 max-w-2xl text-lg leading-relaxed text-bone-soft">
-              Neither of them holds a key. And if something is wrong, the board hears why before anything is sent:{" "}
+              Neither of them holds a key. And if something is wrong, the board is told why before anything is sent:{" "}
               <span className="text-amber-light">“Not enough ETH: the wallet has 0.001 and this needs 0.002.”</span>
             </p>
           </Reveal>
@@ -64,7 +64,7 @@ export default function HomePage() {
       <section className="layer slab on-stone">
         <div className={INNER}>
           <Reveal>
-            <h2 className={`display carved ${TITLE}`}>What your board can do by itself</h2>
+            <h2 className={`display carved ${TITLE}`}>What your board can do on its own</h2>
           </Reveal>
           <Actions />
           <p className="mt-12">
@@ -89,9 +89,9 @@ export default function HomePage() {
       <section className="layer slab on-stone">
         <div className={INNER}>
           <Reveal>
-            <h2 className={`display carved ${TITLE}`}>What will you make with it?</h2>
+            <h2 className={`display carved ${TITLE}`}>What will you build with it?</h2>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink-soft">
-              The app and the contract are yours. The wallet belongs to your board. These are only a few ideas:
+              The app and the contract are yours. The wallet belongs to your board. Here are a few ideas:
             </p>
           </Reveal>
           <Ideas />
