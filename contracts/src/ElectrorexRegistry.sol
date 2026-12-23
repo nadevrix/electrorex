@@ -1,90 +1,97 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.28;
+
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 
 /**
  * @title ElectrorexRegistry
- * @notice Minimal-storage EVM registry and delegated intent router for physical microcontrollers (SPs) on Arbitrum.
- * @dev Keeps device creation at $0 on-chain via lazy bootstrap, verifies EIP-712 signatures from either
- *      custodied Level-1 device wallets or hardware-edge Level-2 ECDSA signers, and keeps Relayer gas
- *      completely separate from device ownership and funds.
+ * @notice On-chain identity, policy and data log for physical devices.
+ *
+ * Every device is identified by `deviceId = keccak256(abi.encode(owner, keccak256(bytes(route))))`
+ * and has a `signer`: its own EVM wallet. Devices never hold ETH: any relayer may submit their
+ * EIP-712 signed messages and pay the gas. Namespacing the id by owner means nobody can squat or
+ * hijack another owner's routes.
+ *
+ * Devices act on other contracts as regular users through {ElectrorexDeviceAccount} (EIP-7702):
+ * the device wallet itself is `msg.sender`, while this registry holds the owner's policy
+ * (Kill Switch, and either any target or a list of allowed ones) that the account enforces on every
+ * sponsored call.
+ *
+ * Roles
+ *  - owner:   controls the device (pause, rotate signer, allow-list target contracts, transfer).
+ *             May be an EOA or an ERC-1271 smart account (e.g. a Safe).
+ *  - signer:  the device key. Records data and acts on allowed contracts.
+ *  - relayer: anyone. Pays gas, cannot forge anything.
+ *
+ * The contract has no admin, no upgradeability and holds no funds.
  */
-contract ElectrorexRegistry {
-    struct DeviceConfig {
+contract ElectrorexRegistry is EIP712 {
+    struct Device {
         address owner;
-        address deviceWallet;
+        address signer;
         uint64 nonce;
         uint64 policyNonce;
-        bool isActive;
-        bool registered;
+        bool active;
     }
 
-    bytes32 public constant EIP712_DOMAIN_TYPEHASH =
-        keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+    /// @dev Owner authorization to register a device, signed off-chain and submitted by a relayer.
+    struct Registration {
+        string route;
+        address owner;
+        address signer;
+        uint256 deadline;
+    }
+
+    /// @dev A data point signed by the device.
+    struct DataRecord {
+        bytes32 deviceId;
+        uint8 kind;
+        bytes32 subjectHash;
+        int256 value;
+        uint8 decimals;
+        string unit;
+        bytes32 payloadHash;
+        uint64 nonce;
+        uint256 deadline;
+    }
 
     bytes32 public constant REGISTER_DEVICE_TYPEHASH =
-        keccak256("RegisterDevice(bytes32 routeHash,address owner,address deviceWallet,uint64 policyNonce,uint256 deadline)");
+        keccak256("RegisterDevice(bytes32 routeHash,address owner,address signer,uint256 deadline)");
 
-    bytes32 public constant RECORD_EVENT_TYPEHASH =
-        keccak256("RecordEvent(bytes32 routeHash,uint8 kind,bytes32 subjectHash,uint256 numericValue,string unit,bytes32 payloadHash,uint64 nonce,uint256 deadline)");
+    bytes32 public constant RECORD_EVENT_TYPEHASH = keccak256(
+        "RecordEvent(bytes32 deviceId,uint8 kind,bytes32 subjectHash,int256 value,uint8 decimals,string unit,bytes32 payloadHash,uint64 nonce,uint256 deadline)"
+    );
 
-    bytes32 public constant EXECUTE_INTENT_TYPEHASH =
-        keccak256("ExecuteIntent(bytes32 routeHash,address target,bytes32 callDataHash,bytes32 payloadHash,uint64 nonce,uint256 deadline)");
 
     bytes32 public constant SET_POLICY_TYPEHASH =
-        keccak256("SetPolicy(bytes32 routeHash,bool isActive,address newDeviceWallet,uint64 policyNonce,uint256 deadline)");
+        keccak256("SetPolicy(bytes32 deviceId,bool active,address signer,uint64 policyNonce,uint256 deadline)");
 
-    bytes32 public constant SET_WHITELIST_TYPEHASH =
-        keccak256("SetContractWhitelist(bytes32 routeHash,address target,bool allowed,uint64 policyNonce,uint256 deadline)");
-
-    uint256 private constant SECP256K1N_HALF =
-        0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0;
-
-    uint256 private _lock = 1;
-
-    mapping(bytes32 => DeviceConfig) public devices;
-    mapping(bytes32 => mapping(address => bool)) public contractWhitelist;
-
-    event DeviceRegistered(
-        bytes32 indexed routeHash,
-        address indexed owner,
-        address indexed deviceWallet,
-        string route
+    bytes32 public constant SET_ALLOWED_TARGET_TYPEHASH = keccak256(
+        "SetAllowedTarget(bytes32 deviceId,address target,bool allowed,uint64 policyNonce,uint256 deadline)"
     );
 
-    event DevicePolicyUpdated(
-        bytes32 indexed routeHash,
-        bool isActive,
-        address indexed deviceWallet
-    );
+    /// @notice Allow-listing this value opens the wallet: the device may act on any address except this registry.
+    address public constant ANY_TARGET = address(type(uint160).max);
 
-    event DeviceOwnershipTransferred(
-        bytes32 indexed routeHash,
-        address indexed previousOwner,
-        address indexed newOwner
-    );
+    uint8 public constant MAX_DECIMALS = 36;
+    uint256 public constant MAX_UNIT_LENGTH = 16;
 
-    event ContractWhitelistUpdated(
-        bytes32 indexed routeHash,
-        address indexed target,
-        bool allowed
-    );
+    mapping(bytes32 deviceId => Device) private _devices;
+    mapping(bytes32 deviceId => mapping(address target => bool)) public isAllowedTarget;
 
-    event DeviceDataRecorded(
-        bytes32 indexed routeHash,
-        address indexed deviceWallet,
+    event DeviceRegistered(bytes32 indexed deviceId, address indexed owner, address indexed signer, string route);
+    event DevicePolicyUpdated(bytes32 indexed deviceId, address indexed signer, bool active);
+    event DeviceOwnershipTransferred(bytes32 indexed deviceId, address indexed previousOwner, address indexed newOwner);
+    event AllowedTargetUpdated(bytes32 indexed deviceId, address indexed target, bool allowed);
+    event DataRecorded(
+        bytes32 indexed deviceId,
+        address indexed signer,
         uint8 indexed kind,
         bytes32 subjectHash,
-        uint256 numericValue,
+        int256 value,
+        uint8 decimals,
         string unit,
-        bytes32 payloadHash,
-        uint64 nonce
-    );
-
-    event ContractIntentExecuted(
-        bytes32 indexed routeHash,
-        address indexed deviceWallet,
-        address indexed target,
-        bytes4 selector,
         bytes32 payloadHash,
         uint64 nonce
     );
@@ -94,387 +101,240 @@ contract ElectrorexRegistry {
     error DevicePaused();
     error NotOwner();
     error ZeroAddress();
-    error RouteMismatch();
+    error EmptyRoute();
     error SignatureExpired();
     error InvalidSignature();
     error InvalidNonce();
-    error TargetNotWhitelisted();
+    error InvalidRecord();
     error InvalidTarget();
-    error ExternalCallFailed(bytes reason);
-    error Reentrancy();
 
-    modifier nonReentrant() {
-        if (_lock != 1) revert Reentrancy();
-        _lock = 2;
-        _;
-        _lock = 1;
+    constructor() EIP712("ElectrorexRegistry", "2") {}
+
+    // ---------------------------------------------------------------------
+    // Views
+    // ---------------------------------------------------------------------
+
+    function deviceIdOf(address owner, string calldata route) public pure returns (bytes32) {
+        return _deviceId(owner, keccak256(bytes(route)));
     }
 
-    function domainSeparator() public view returns (bytes32) {
-        return keccak256(
-            abi.encode(
-                EIP712_DOMAIN_TYPEHASH,
-                keccak256("ElectrorexRegistry"),
-                keccak256("2"),
-                block.chainid,
-                address(this)
-            )
-        );
+    function getDevice(bytes32 deviceId) external view returns (Device memory) {
+        return _devices[deviceId];
     }
 
-    function registerDevice(
-        bytes32 routeHash,
-        string calldata route,
-        address deviceWallet
-    ) external {
-        _register(routeHash, route, msg.sender, deviceWallet);
+    function isRegistered(bytes32 deviceId) public view returns (bool) {
+        return _devices[deviceId].owner != address(0);
     }
 
-    function registerDeviceWithSig(
-        bytes32 routeHash,
-        string calldata route,
-        address owner,
-        address deviceWallet,
-        uint256 deadline,
-        bytes calldata ownerSig
-    ) external {
-        if (block.timestamp > deadline) revert SignatureExpired();
-        if (owner == address(0)) revert ZeroAddress();
-
-        bytes32 structHash = keccak256(
-            abi.encode(
-                REGISTER_DEVICE_TYPEHASH,
-                routeHash,
-                owner,
-                deviceWallet,
-                uint64(0),
-                deadline
-            )
-        );
-        _verifySig(structHash, owner, ownerSig);
-        _register(routeHash, route, owner, deviceWallet);
+    /**
+     * @notice Whether `signer` may currently act for `deviceId` on `target`.
+     * @dev Queried by {ElectrorexDeviceAccount} before every sponsored call.
+     */
+    function isExecutionAllowed(bytes32 deviceId, address signer, address target) external view returns (bool) {
+        Device storage dev = _devices[deviceId];
+        if (dev.owner == address(0) || !dev.active || dev.signer != signer || target == address(this)) return false;
+        return isAllowedTarget[deviceId][ANY_TARGET] || isAllowedTarget[deviceId][target];
     }
 
-    function bootstrapAndRecordEventWithSig(
-        bytes32 routeHash,
-        string calldata route,
-        address owner,
-        address deviceWallet,
-        uint256 ownerDeadline,
+    function domainSeparator() external view returns (bytes32) {
+        return _domainSeparatorV4();
+    }
+
+    // ---------------------------------------------------------------------
+    // Registration
+    // ---------------------------------------------------------------------
+
+    /// @notice Registers a device owned by the caller.
+    function registerDevice(string calldata route, address signer) external returns (bytes32 deviceId) {
+        return _register(route, msg.sender, signer);
+    }
+
+    /// @notice Registers a device on behalf of `reg.owner`, authorized by the owner's signature.
+    function registerDeviceWithSig(Registration calldata reg, bytes calldata ownerSig)
+        external
+        returns (bytes32 deviceId)
+    {
+        _verifyRegistration(reg, ownerSig);
+        return _register(reg.route, reg.owner, reg.signer);
+    }
+
+    /// @notice Lazily registers a device (if needed) and records its first data point in one transaction.
+    /// @dev Lets platforms create devices off-chain for free and only pay gas once they are used.
+    function registerAndRecordWithSig(
+        Registration calldata reg,
         bytes calldata ownerSig,
-        uint8 kind,
-        bytes32 subjectHash,
-        uint256 numericValue,
-        string calldata unit,
-        bytes32 payloadHash,
-        uint64 nonce,
-        uint256 deviceDeadline,
+        DataRecord calldata record,
         bytes calldata deviceSig
     ) external {
-        if (!devices[routeHash].registered) {
-            if (block.timestamp > ownerDeadline) revert SignatureExpired();
-            if (owner == address(0)) revert ZeroAddress();
-            bytes32 regStruct = keccak256(
-                abi.encode(
-                    REGISTER_DEVICE_TYPEHASH,
-                    routeHash,
-                    owner,
-                    deviceWallet,
-                    uint64(0),
-                    ownerDeadline
-                )
-            );
-            _verifySig(regStruct, owner, ownerSig);
-            _register(routeHash, route, owner, deviceWallet);
+        bytes32 deviceId = _deviceId(reg.owner, keccak256(bytes(reg.route)));
+        if (record.deviceId != deviceId) revert InvalidRecord();
+        if (!isRegistered(deviceId)) {
+            _verifyRegistration(reg, ownerSig);
+            _register(reg.route, reg.owner, reg.signer);
         }
-
-        _recordEventWithSig(
-            routeHash,
-            kind,
-            subjectHash,
-            numericValue,
-            unit,
-            payloadHash,
-            nonce,
-            deviceDeadline,
-            deviceSig
-        );
+        _record(record, deviceSig);
     }
 
-    function recordEventWithSig(
-        bytes32 routeHash,
-        uint8 kind,
-        bytes32 subjectHash,
-        uint256 numericValue,
-        string calldata unit,
-        bytes32 payloadHash,
-        uint64 nonce,
-        uint256 deadline,
-        bytes calldata signature
-    ) external {
-        _recordEventWithSig(
-            routeHash,
-            kind,
-            subjectHash,
-            numericValue,
-            unit,
-            payloadHash,
-            nonce,
-            deadline,
-            signature
-        );
+    // ---------------------------------------------------------------------
+    // Device actions (signed by the device, submitted by any relayer)
+    // ---------------------------------------------------------------------
+
+    function recordWithSig(DataRecord calldata record, bytes calldata deviceSig) external {
+        _record(record, deviceSig);
     }
 
-    function executeContractIntentWithSig(
-        bytes32 routeHash,
-        address target,
-        bytes calldata callData,
-        bytes32 payloadHash,
-        uint64 nonce,
-        uint256 deadline,
-        bytes calldata signature
-    ) external nonReentrant returns (bytes memory result) {
-        if (block.timestamp > deadline) revert SignatureExpired();
+    // ---------------------------------------------------------------------
+    // Owner actions (direct, or signed by the owner and relayed)
+    // ---------------------------------------------------------------------
 
-        DeviceConfig storage dev = devices[routeHash];
-        if (!dev.registered) revert DeviceNotRegistered();
-        if (!dev.isActive) revert DevicePaused();
-        if (!contractWhitelist[routeHash][target]) revert TargetNotWhitelisted();
-        if (target == address(this) || target.code.length == 0) revert InvalidTarget();
-        if (nonce <= dev.nonce) revert InvalidNonce();
-
-        address signerWallet = dev.deviceWallet;
-        _verifyExecuteIntent(routeHash, target, callData, payloadHash, nonce, deadline, signerWallet, signature);
-
-        dev.nonce = nonce;
-
-        (bool ok, bytes memory ret) = target.call(callData);
-        if (!ok) revert ExternalCallFailed(ret);
-
-        bytes4 selector = callData.length >= 4 ? bytes4(callData[:4]) : bytes4(0);
-        emit ContractIntentExecuted(routeHash, signerWallet, target, selector, payloadHash, nonce);
-        return ret;
+    function setPolicy(bytes32 deviceId, bool active, address signer) external {
+        _setPolicy(_ownedDevice(deviceId), deviceId, active, signer);
     }
 
-    function _verifyExecuteIntent(
-        bytes32 routeHash,
-        address target,
-        bytes calldata callData,
-        bytes32 payloadHash,
-        uint64 nonce,
-        uint256 deadline,
-        address signerWallet,
-        bytes calldata signature
-    ) internal view {
-        bytes32 structHash = keccak256(
-            abi.encode(
-                EXECUTE_INTENT_TYPEHASH,
-                routeHash,
-                target,
-                keccak256(callData),
-                payloadHash,
-                nonce,
-                deadline
-            )
-        );
-        _verifySig(structHash, signerWallet, signature);
-    }
-
-    function setDevicePolicy(
-        bytes32 routeHash,
-        bool isActive,
-        address newDeviceWallet
-    ) external {
-        DeviceConfig storage dev = devices[routeHash];
-        if (!dev.registered) revert DeviceNotRegistered();
-        if (msg.sender != dev.owner) revert NotOwner();
-        if (newDeviceWallet == address(0)) revert ZeroAddress();
-
-        dev.isActive = isActive;
-        dev.deviceWallet = newDeviceWallet;
-        emit DevicePolicyUpdated(routeHash, isActive, newDeviceWallet);
-    }
-
-    function setDevicePolicyWithSig(
-        bytes32 routeHash,
-        bool isActive,
-        address newDeviceWallet,
+    function setPolicyWithSig(
+        bytes32 deviceId,
+        bool active,
+        address signer,
         uint64 policyNonce,
         uint256 deadline,
         bytes calldata ownerSig
     ) external {
-        if (block.timestamp > deadline) revert SignatureExpired();
-        if (newDeviceWallet == address(0)) revert ZeroAddress();
-
-        DeviceConfig storage dev = devices[routeHash];
-        if (!dev.registered) revert DeviceNotRegistered();
-        if (policyNonce <= dev.policyNonce) revert InvalidNonce();
-
-        bytes32 structHash = keccak256(
-            abi.encode(
-                SET_POLICY_TYPEHASH,
-                routeHash,
-                isActive,
-                newDeviceWallet,
-                policyNonce,
-                deadline
-            )
+        Device storage dev = _consumePolicyNonce(deviceId, policyNonce, deadline);
+        _requireSig(
+            dev.owner,
+            keccak256(abi.encode(SET_POLICY_TYPEHASH, deviceId, active, signer, policyNonce, deadline)),
+            ownerSig
         );
-        _verifySig(structHash, dev.owner, ownerSig);
-
-        dev.policyNonce = policyNonce;
-        dev.isActive = isActive;
-        dev.deviceWallet = newDeviceWallet;
-        emit DevicePolicyUpdated(routeHash, isActive, newDeviceWallet);
+        _setPolicy(dev, deviceId, active, signer);
     }
 
-    function setContractWhitelist(
-        bytes32 routeHash,
-        address target,
-        bool allowed
-    ) external {
-        DeviceConfig storage dev = devices[routeHash];
-        if (!dev.registered) revert DeviceNotRegistered();
-        if (msg.sender != dev.owner) revert NotOwner();
-        if (target == address(0) || target == address(this)) revert InvalidTarget();
-
-        contractWhitelist[routeHash][target] = allowed;
-        emit ContractWhitelistUpdated(routeHash, target, allowed);
+    function setAllowedTarget(bytes32 deviceId, address target, bool allowed) external {
+        _ownedDevice(deviceId);
+        _setAllowedTarget(deviceId, target, allowed);
     }
 
-    function setContractWhitelistWithSig(
-        bytes32 routeHash,
+    function setAllowedTargetWithSig(
+        bytes32 deviceId,
         address target,
         bool allowed,
         uint64 policyNonce,
         uint256 deadline,
         bytes calldata ownerSig
     ) external {
-        if (block.timestamp > deadline) revert SignatureExpired();
-        if (target == address(0) || target == address(this)) revert InvalidTarget();
-
-        DeviceConfig storage dev = devices[routeHash];
-        if (!dev.registered) revert DeviceNotRegistered();
-        if (policyNonce <= dev.policyNonce) revert InvalidNonce();
-
-        bytes32 structHash = keccak256(
-            abi.encode(
-                SET_WHITELIST_TYPEHASH,
-                routeHash,
-                target,
-                allowed,
-                policyNonce,
-                deadline
-            )
+        Device storage dev = _consumePolicyNonce(deviceId, policyNonce, deadline);
+        _requireSig(
+            dev.owner,
+            keccak256(abi.encode(SET_ALLOWED_TARGET_TYPEHASH, deviceId, target, allowed, policyNonce, deadline)),
+            ownerSig
         );
-        _verifySig(structHash, dev.owner, ownerSig);
-
-        dev.policyNonce = policyNonce;
-        contractWhitelist[routeHash][target] = allowed;
-        emit ContractWhitelistUpdated(routeHash, target, allowed);
+        _setAllowedTarget(deviceId, target, allowed);
     }
 
-    function transferDeviceOwnership(bytes32 routeHash, address newOwner) external {
-        DeviceConfig storage dev = devices[routeHash];
-        if (!dev.registered) revert DeviceNotRegistered();
-        if (msg.sender != dev.owner) revert NotOwner();
+    /// @notice Transfers control of a device. The device id does not change.
+    function transferDeviceOwnership(bytes32 deviceId, address newOwner) external {
+        Device storage dev = _ownedDevice(deviceId);
         if (newOwner == address(0)) revert ZeroAddress();
-
-        address prev = dev.owner;
+        address previous = dev.owner;
         dev.owner = newOwner;
-        emit DeviceOwnershipTransferred(routeHash, prev, newOwner);
+        emit DeviceOwnershipTransferred(deviceId, previous, newOwner);
     }
 
-    function _register(
-        bytes32 routeHash,
-        string calldata route,
-        address owner,
-        address deviceWallet
-    ) internal {
-        if (devices[routeHash].registered) revert AlreadyRegistered();
-        if (owner == address(0) || deviceWallet == address(0)) revert ZeroAddress();
-        if (keccak256(bytes(route)) != routeHash) revert RouteMismatch();
+    // ---------------------------------------------------------------------
+    // Internals
+    // ---------------------------------------------------------------------
 
-        devices[routeHash] = DeviceConfig({
-            owner: owner,
-            deviceWallet: deviceWallet,
-            nonce: 0,
-            policyNonce: 0,
-            isActive: true,
-            registered: true
-        });
-
-        emit DeviceRegistered(routeHash, owner, deviceWallet, route);
+    function _deviceId(address owner, bytes32 routeHash) private pure returns (bytes32) {
+        return keccak256(abi.encode(owner, routeHash));
     }
 
-    function _recordEventWithSig(
-        bytes32 routeHash,
-        uint8 kind,
-        bytes32 subjectHash,
-        uint256 numericValue,
-        string calldata unit,
-        bytes32 payloadHash,
-        uint64 nonce,
-        uint256 deadline,
-        bytes calldata signature
-    ) internal {
-        if (block.timestamp > deadline) revert SignatureExpired();
+    function _register(string calldata route, address owner, address signer) private returns (bytes32 deviceId) {
+        if (owner == address(0) || signer == address(0)) revert ZeroAddress();
+        if (bytes(route).length == 0) revert EmptyRoute();
+        deviceId = _deviceId(owner, keccak256(bytes(route)));
+        if (isRegistered(deviceId)) revert AlreadyRegistered();
 
-        DeviceConfig storage dev = devices[routeHash];
-        if (!dev.registered) revert DeviceNotRegistered();
-        if (!dev.isActive) revert DevicePaused();
-        if (nonce <= dev.nonce) revert InvalidNonce();
+        _devices[deviceId] = Device({owner: owner, signer: signer, nonce: 0, policyNonce: 0, active: true});
+        emit DeviceRegistered(deviceId, owner, signer, route);
+    }
+
+    function _verifyRegistration(Registration calldata reg, bytes calldata ownerSig) private view {
+        if (block.timestamp > reg.deadline) revert SignatureExpired();
+        if (reg.owner == address(0)) revert ZeroAddress();
+        bytes32 structHash = keccak256(
+            abi.encode(REGISTER_DEVICE_TYPEHASH, keccak256(bytes(reg.route)), reg.owner, reg.signer, reg.deadline)
+        );
+        _requireSig(reg.owner, structHash, ownerSig);
+    }
+
+    function _record(DataRecord calldata r, bytes calldata deviceSig) private {
+        if (block.timestamp > r.deadline) revert SignatureExpired();
+        if (r.decimals > MAX_DECIMALS || bytes(r.unit).length > MAX_UNIT_LENGTH) revert InvalidRecord();
+        Device storage dev = _activeDevice(r.deviceId);
+        if (r.nonce <= dev.nonce) revert InvalidNonce();
 
         bytes32 structHash = keccak256(
             abi.encode(
                 RECORD_EVENT_TYPEHASH,
-                routeHash,
-                kind,
-                subjectHash,
-                numericValue,
-                keccak256(bytes(unit)),
-                payloadHash,
-                nonce,
-                deadline
+                r.deviceId,
+                r.kind,
+                r.subjectHash,
+                r.value,
+                r.decimals,
+                keccak256(bytes(r.unit)),
+                r.payloadHash,
+                r.nonce,
+                r.deadline
             )
         );
-        _verifySig(structHash, dev.deviceWallet, signature);
+        address signer = dev.signer;
+        _requireSig(signer, structHash, deviceSig);
+        dev.nonce = r.nonce;
 
-        dev.nonce = nonce;
-        emit DeviceDataRecorded(
-            routeHash,
-            dev.deviceWallet,
-            kind,
-            subjectHash,
-            numericValue,
-            unit,
-            payloadHash,
-            nonce
+        emit DataRecorded(
+            r.deviceId, signer, r.kind, r.subjectHash, r.value, r.decimals, r.unit, r.payloadHash, r.nonce
         );
     }
 
-    function _verifySig(
-        bytes32 structHash,
-        address expectedSigner,
-        bytes calldata sig
-    ) internal view {
-        if (sig.length != 65) revert InvalidSignature();
+    function _setPolicy(Device storage dev, bytes32 deviceId, bool active, address signer) private {
+        if (signer == address(0)) revert ZeroAddress();
+        dev.active = active;
+        dev.signer = signer;
+        emit DevicePolicyUpdated(deviceId, signer, active);
+    }
 
-        bytes32 r;
-        bytes32 s;
-        uint8 v;
-        assembly {
-            r := calldataload(sig.offset)
-            s := calldataload(add(sig.offset, 32))
-            v := byte(0, calldataload(add(sig.offset, 64)))
+    function _setAllowedTarget(bytes32 deviceId, address target, bool allowed) private {
+        if (target == address(0) || target == address(this)) revert InvalidTarget();
+        isAllowedTarget[deviceId][target] = allowed;
+        emit AllowedTargetUpdated(deviceId, target, allowed);
+    }
+
+    function _consumePolicyNonce(bytes32 deviceId, uint64 policyNonce, uint256 deadline)
+        private
+        returns (Device storage dev)
+    {
+        if (block.timestamp > deadline) revert SignatureExpired();
+        dev = _devices[deviceId];
+        if (dev.owner == address(0)) revert DeviceNotRegistered();
+        if (policyNonce <= dev.policyNonce) revert InvalidNonce();
+        dev.policyNonce = policyNonce;
+    }
+
+    function _ownedDevice(bytes32 deviceId) private view returns (Device storage dev) {
+        dev = _devices[deviceId];
+        if (dev.owner == address(0)) revert DeviceNotRegistered();
+        if (msg.sender != dev.owner) revert NotOwner();
+    }
+
+    function _activeDevice(bytes32 deviceId) private view returns (Device storage dev) {
+        dev = _devices[deviceId];
+        if (dev.owner == address(0)) revert DeviceNotRegistered();
+        if (!dev.active) revert DevicePaused();
+    }
+
+    /// @dev Accepts ECDSA signatures from EOAs (65 bytes, low-s enforced) and ERC-1271 smart accounts.
+    function _requireSig(address expected, bytes32 structHash, bytes calldata sig) private view {
+        if (!SignatureChecker.isValidSignatureNowCalldata(expected, _hashTypedDataV4(structHash), sig)) {
+            revert InvalidSignature();
         }
-
-        if (uint256(s) > SECP256K1N_HALF) revert InvalidSignature();
-        if (v < 27) v += 27;
-        if (v != 27 && v != 28) revert InvalidSignature();
-
-        bytes32 digest = keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
-        address recovered = ecrecover(digest, v, r, s);
-        if (recovered == address(0) || recovered != expectedSigner) revert InvalidSignature();
     }
 }

@@ -1,365 +1,316 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { inspect } from "node:util";
 import { network } from "hardhat";
-import { encodeFunctionData, keccak256, toHex } from "viem";
-import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
+import {
+  encodeAbiParameters,
+  encodeFunctionData,
+  getAddress,
+  keccak256,
+  parseSignature,
+  serializeSignature,
+  toFunctionSelector,
+  toHex,
+  type Address,
+  type Hex,
+} from "viem";
+import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 
-describe("ElectrorexRegistry (Arbitrum EVM)", () => {
-  const DOMAIN_NAME = "ElectrorexRegistry";
-  const DOMAIN_VERSION = "2";
+const SECP256K1_N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 
-  const TYPES = {
-    RegisterDevice: [
-      { name: "routeHash", type: "bytes32" },
-      { name: "owner", type: "address" },
-      { name: "deviceWallet", type: "address" },
-      { name: "policyNonce", type: "uint64" },
-      { name: "deadline", type: "uint256" },
-    ],
-    RecordEvent: [
-      { name: "routeHash", type: "bytes32" },
-      { name: "kind", type: "uint8" },
-      { name: "subjectHash", type: "bytes32" },
-      { name: "numericValue", type: "uint256" },
-      { name: "unit", type: "string" },
-      { name: "payloadHash", type: "bytes32" },
-      { name: "nonce", type: "uint64" },
-      { name: "deadline", type: "uint256" },
-    ],
-    ExecuteIntent: [
-      { name: "routeHash", type: "bytes32" },
-      { name: "target", type: "address" },
-      { name: "callDataHash", type: "bytes32" },
-      { name: "payloadHash", type: "bytes32" },
-      { name: "nonce", type: "uint64" },
-      { name: "deadline", type: "uint256" },
-    ],
-    SetPolicy: [
-      { name: "routeHash", type: "bytes32" },
-      { name: "isActive", type: "bool" },
-      { name: "newDeviceWallet", type: "address" },
-      { name: "policyNonce", type: "uint64" },
-      { name: "deadline", type: "uint256" },
-    ],
-    SetContractWhitelist: [
-      { name: "routeHash", type: "bytes32" },
-      { name: "target", type: "address" },
-      { name: "allowed", type: "bool" },
-      { name: "policyNonce", type: "uint64" },
-      { name: "deadline", type: "uint256" },
-    ],
-  } as const;
+const TYPES = {
+  RegisterDevice: [
+    { name: "routeHash", type: "bytes32" },
+    { name: "owner", type: "address" },
+    { name: "signer", type: "address" },
+    { name: "deadline", type: "uint256" },
+  ],
+  RecordEvent: [
+    { name: "deviceId", type: "bytes32" },
+    { name: "kind", type: "uint8" },
+    { name: "subjectHash", type: "bytes32" },
+    { name: "value", type: "int256" },
+    { name: "decimals", type: "uint8" },
+    { name: "unit", type: "string" },
+    { name: "payloadHash", type: "bytes32" },
+    { name: "nonce", type: "uint64" },
+    { name: "deadline", type: "uint256" },
+  ],
+  SetPolicy: [
+    { name: "deviceId", type: "bytes32" },
+    { name: "active", type: "bool" },
+    { name: "signer", type: "address" },
+    { name: "policyNonce", type: "uint64" },
+    { name: "deadline", type: "uint256" },
+  ],
+  SetAllowedTarget: [
+    { name: "deviceId", type: "bytes32" },
+    { name: "target", type: "address" },
+    { name: "allowed", type: "bool" },
+    { name: "policyNonce", type: "uint64" },
+    { name: "deadline", type: "uint256" },
+  ],
+} as const;
 
-  async function setup() {
-    const conn = await network.create();
-    const { viem } = conn;
-    const publicClient = await viem.getPublicClient();
-    const [relayerClient, externalOwnerClient] = await viem.getWalletClients();
-    const registry = await viem.deployContract("ElectrorexRegistry");
-    const target = await viem.deployContract("MockClientTarget");
-    const chainId = await publicClient.getChainId();
+async function expectRevert(promise: Promise<unknown>, errorName: string): Promise<void> {
+  try {
+    await promise;
+  } catch (err) {
+    const text = inspect(err, { depth: 8 });
+    const selector = toFunctionSelector(`${errorName}()`);
+    assert.ok(text.includes(`${errorName}(`) || text.includes(selector), `expected revert ${errorName}, got: ${text.split("\n").slice(0, 3).join(" | ")}`);
+    return;
+  }
+  assert.fail(`expected revert ${errorName}, but the call succeeded`);
+}
 
-    const domain = {
-      name: DOMAIN_NAME,
-      version: DOMAIN_VERSION,
-      chainId,
-      verifyingContract: registry.address,
-    } as const;
+const ROUTE = "alice/vending-north/sp1";
+const FAR_FUTURE = 2n ** 63n;
 
-    const ownerAccount = privateKeyToAccount(generatePrivateKey());
-    const deviceAccount = privateKeyToAccount(generatePrivateKey());
+function deviceIdOf(owner: Address, route: string): Hex {
+  return keccak256(encodeAbiParameters([{ type: "address" }, { type: "bytes32" }], [owner, keccak256(toHex(route))]));
+}
 
-    return {
-      publicClient,
-      relayerClient,
-      externalOwnerClient,
-      registry,
-      target,
+async function setup() {
+  const { viem } = await network.create();
+  const publicClient = await viem.getPublicClient();
+  const [relayer, stranger] = await viem.getWalletClients();
+  const registry = await viem.deployContract("ElectrorexRegistry");
+  const chainId = await publicClient.getChainId();
+  const domain = { name: "ElectrorexRegistry", version: "2", chainId, verifyingContract: registry.address } as const;
+
+  const owner = privateKeyToAccount(generatePrivateKey());
+  const device = privateKeyToAccount(generatePrivateKey());
+  const deviceId = deviceIdOf(owner.address, ROUTE);
+
+  const signRegistration = (acc: PrivateKeyAccount, route: string, ownerAddr: Address, signer: Address, deadline = FAR_FUTURE) =>
+    acc.signTypedData({
       domain,
-      ownerAccount,
-      deviceAccount,
-    };
+      types: TYPES,
+      primaryType: "RegisterDevice",
+      message: { routeHash: keccak256(toHex(route)), owner: ownerAddr, signer, deadline },
+    });
+
+  const record = (overrides: Partial<{ deviceId: Hex; kind: number; value: bigint; decimals: number; unit: string; nonce: bigint; deadline: bigint }> = {}) => ({
+    deviceId: overrides.deviceId ?? deviceId,
+    kind: overrides.kind ?? 1,
+    subjectHash: keccak256(toHex("temperature")),
+    value: overrides.value ?? -325n,
+    decimals: overrides.decimals ?? 2,
+    unit: overrides.unit ?? "C",
+    payloadHash: keccak256(toHex('{"sensor":"ds18b20"}')),
+    nonce: overrides.nonce ?? 1n,
+    deadline: overrides.deadline ?? FAR_FUTURE,
+  });
+
+  const signRecord = (acc: PrivateKeyAccount, r: ReturnType<typeof record>) =>
+    acc.signTypedData({ domain, types: TYPES, primaryType: "RecordEvent", message: r });
+
+  const registration = { route: ROUTE, owner: owner.address, signer: device.address, deadline: FAR_FUTURE };
+
+  async function registerViaRelayer() {
+    const ownerSig = await signRegistration(owner, ROUTE, owner.address, device.address);
+    await registry.write.registerDeviceWithSig([registration, ownerSig], { account: relayer.account });
   }
 
-  it("bootstraps device on first event and records subsequent events with 0 ETH on owner and device", async () => {
-    const { publicClient, registry, domain, ownerAccount, deviceAccount } = await setup();
-
-    const route = "acme/expendedoras-norte/sp1";
-    const routeHash = keccak256(toHex(route));
-    const subjectHash = keccak256(toHex("slot-1-bebida"));
-    const payloadHash = keccak256(toHex(JSON.stringify({ pulses: 5, source: "COIN_ACCEPTOR" })));
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
-
-    // Verify 0 ETH on both off-chain accounts
-    assert.equal(await publicClient.getBalance({ address: ownerAccount.address }), 0n);
-    assert.equal(await publicClient.getBalance({ address: deviceAccount.address }), 0n);
-
-    const ownerSig = await ownerAccount.signTypedData({
+  async function allowTarget(target: Address, policyNonce = 1n) {
+    const sig = await owner.signTypedData({
       domain,
       types: TYPES,
-      primaryType: "RegisterDevice",
-      message: {
-        routeHash,
-        owner: ownerAccount.address,
-        deviceWallet: deviceAccount.address,
-        policyNonce: 0n,
-        deadline,
-      },
+      primaryType: "SetAllowedTarget",
+      message: { deviceId, target, allowed: true, policyNonce, deadline: FAR_FUTURE },
+    });
+    await registry.write.setAllowedTargetWithSig([deviceId, target, true, policyNonce, FAR_FUTURE, sig], {
+      account: relayer.account,
+    });
+  }
+
+  return {
+    viem, publicClient, relayer, stranger, registry, domain, owner, device, deviceId,
+    registration, signRegistration, record, signRecord, registerViaRelayer, allowTarget,
+  };
+}
+
+describe("ElectrorexRegistry", () => {
+  describe("registration", () => {
+    it("derives the device id from owner and route", async () => {
+      const { registry, owner, deviceId } = await setup();
+      assert.equal(await registry.read.deviceIdOf([owner.address, ROUTE]), deviceId);
     });
 
-    const deviceSig1 = await deviceAccount.signTypedData({
-      domain,
-      types: TYPES,
-      primaryType: "RecordEvent",
-      message: {
-        routeHash,
-        kind: 0,
-        subjectHash,
-        numericValue: 500n,
-        unit: "BOB",
-        payloadHash,
-        nonce: 1n,
-        deadline,
-      },
+    it("registers lazily together with the first record, with 0 ETH on owner and device", async () => {
+      const { viem, registry, relayer, publicClient, owner, device, deviceId, registration, signRegistration, record, signRecord } = await setup();
+      const ownerSig = await signRegistration(owner, ROUTE, owner.address, device.address);
+      const r = record();
+      const deviceSig = await signRecord(device, r);
+
+      const hash = await registry.write.registerAndRecordWithSig([registration, ownerSig, r, deviceSig], { account: relayer.account });
+      await publicClient.waitForTransactionReceipt({ hash });
+
+      const stored = await registry.read.getDevice([deviceId]);
+      assert.equal(stored.owner, owner.address);
+      assert.equal(stored.signer, device.address);
+      assert.equal(stored.nonce, 1n);
+      assert.equal(stored.active, true);
+      assert.equal(await publicClient.getBalance({ address: owner.address }), 0n);
+      assert.equal(await publicClient.getBalance({ address: device.address }), 0n);
+
+      const [registered] = await registry.getEvents.DeviceRegistered();
+      assert.equal(registered.args.route, ROUTE);
+      const [recorded] = await registry.getEvents.DataRecorded();
+      assert.equal(recorded.args.value, -325n);
+      assert.equal(recorded.args.decimals, 2);
+      assert.equal(recorded.args.unit, "C");
+      assert.equal(recorded.args.signer, device.address);
+
+      // Second call skips registration even with a stale owner signature.
+      const r2 = record({ nonce: 2n });
+      await registry.write.registerAndRecordWithSig([registration, "0x", r2, await signRecord(device, r2)], { account: relayer.account });
+      assert.equal((await registry.read.getDevice([deviceId])).nonce, 2n);
+      void viem;
     });
 
-    await registry.write.bootstrapAndRecordEventWithSig([
-      routeHash,
-      route,
-      ownerAccount.address,
-      deviceAccount.address,
-      deadline,
-      ownerSig,
-      0,
-      subjectHash,
-      500n,
-      "BOB",
-      payloadHash,
-      1n,
-      deadline,
-      deviceSig1,
-    ]);
-
-    const devState = (await registry.read.devices([routeHash])) as readonly [
-      `0x${string}`,
-      `0x${string}`,
-      bigint,
-      bigint,
-      boolean,
-      boolean,
-    ];
-    assert.equal(devState[0].toLowerCase(), ownerAccount.address.toLowerCase());
-    assert.equal(devState[1].toLowerCase(), deviceAccount.address.toLowerCase());
-    assert.equal(devState[2], 1n); // nonce
-    assert.equal(devState[4], true); // isActive
-    assert.equal(devState[5], true); // registered
-
-    // Subsequent event directly via recordEventWithSig
-    const deviceSig2 = await deviceAccount.signTypedData({
-      domain,
-      types: TYPES,
-      primaryType: "RecordEvent",
-      message: {
-        routeHash,
-        kind: 1,
-        subjectHash: keccak256(toHex("daily-summary")),
-        numericValue: 42n,
-        unit: "kWh",
-        payloadHash,
-        nonce: 2n,
-        deadline,
-      },
+    it("cannot be squatted: another owner registering the same route gets a different id", async () => {
+      const { registry, stranger, owner, device, deviceId, registerViaRelayer } = await setup();
+      await registry.write.registerDevice([ROUTE, stranger.account.address], { account: stranger.account });
+      const squatId = deviceIdOf(stranger.account.address, ROUTE);
+      assert.notEqual(squatId, deviceId);
+      await registerViaRelayer();
+      assert.equal((await registry.read.getDevice([deviceId])).signer, device.address);
+      void owner;
     });
 
-    await registry.write.recordEventWithSig([
-      routeHash,
-      1,
-      keccak256(toHex("daily-summary")),
-      42n,
-      "kWh",
-      payloadHash,
-      2n,
-      deadline,
-      deviceSig2,
-    ]);
+    it("rejects double registration, zero addresses, empty routes and bad owner signatures", async () => {
+      const { viem, registry, relayer, owner, device, registration, signRegistration, registerViaRelayer } = await setup();
+      await registerViaRelayer();
+      await expectRevert(registry.write.registerDeviceWithSig([registration, await signRegistration(owner, ROUTE, owner.address, device.address)], { account: relayer.account }), "AlreadyRegistered");
+      await expectRevert(registry.write.registerDevice(["x/y/z", "0x0000000000000000000000000000000000000000"]), "ZeroAddress");
+      await expectRevert(registry.write.registerDevice(["", device.address]), "EmptyRoute");
 
-    const updated = (await registry.read.devices([routeHash])) as readonly [
-      `0x${string}`,
-      `0x${string}`,
-      bigint,
-      bigint,
-      boolean,
-      boolean,
-    ];
-    assert.equal(updated[2], 2n);
+      const other = { ...registration, route: "alice/vending-north/sp2" };
+      const forged = await signRegistration(device, other.route, owner.address, device.address);
+      await expectRevert(registry.write.registerDeviceWithSig([other, forged], { account: relayer.account }), "InvalidSignature");
+    });
 
-    // Reject replay with stale nonce
-    await assert.rejects(
-      registry.write.recordEventWithSig([
-        routeHash,
-        1,
-        keccak256(toHex("daily-summary")),
-        42n,
-        "kWh",
-        payloadHash,
-        2n,
-        deadline,
-        deviceSig2,
-      ])
-    );
+    it("rejects expired owner signatures", async () => {
+      const { viem, registry, relayer, owner, device, signRegistration } = await setup();
+      const reg = { route: ROUTE, owner: owner.address, signer: device.address, deadline: 1n };
+      const sig = await signRegistration(owner, ROUTE, owner.address, device.address, 1n);
+      await expectRevert(registry.write.registerDeviceWithSig([reg, sig], { account: relayer.account }), "SignatureExpired");
+    });
+
+    it("accepts ERC-1271 smart-account owners (e.g. a Safe)", async () => {
+      const { viem, registry, relayer, device, domain } = await setup();
+      const controller = privateKeyToAccount(generatePrivateKey());
+      const safe = await viem.deployContract("MockSmartAccount", [controller.address]);
+      const reg = { route: ROUTE, owner: safe.address, signer: device.address, deadline: FAR_FUTURE };
+      const sig = await controller.signTypedData({
+        domain,
+        types: TYPES,
+        primaryType: "RegisterDevice",
+        message: { routeHash: keccak256(toHex(ROUTE)), owner: safe.address, signer: device.address, deadline: FAR_FUTURE },
+      });
+      await registry.write.registerDeviceWithSig([reg, sig], { account: relayer.account });
+      assert.equal(getAddress((await registry.read.getDevice([deviceIdOf(safe.address, ROUTE)])).owner), getAddress(safe.address));
+    });
   });
 
-  it("enforces owner whitelist and executes delegated contract intents (CALL_CONTRACT)", async () => {
-    const { externalOwnerClient, registry, target, domain, deviceAccount } = await setup();
+  describe("records", () => {
+    it("enforces signer, strictly increasing nonces (gaps allowed), deadlines and limits", async () => {
+      const { viem, registry, relayer, owner, device, record, signRecord, registerViaRelayer } = await setup();
+      await registerViaRelayer();
 
-    const route = "ganado/finca-a/balanza-1";
-    const routeHash = keccak256(toHex(route));
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
+      const r5 = record({ nonce: 5n });
+      await registry.write.recordWithSig([r5, await signRecord(device, r5)], { account: relayer.account });
 
-    // Owner registers device directly (externalOwnerClient is msg.sender)
-    await registry.write.registerDevice([routeHash, route, deviceAccount.address], {
-      account: externalOwnerClient.account,
+      const replay = registry.write.recordWithSig([r5, await signRecord(device, r5)], { account: relayer.account });
+      await expectRevert(replay, "InvalidNonce");
+
+      const r6 = record({ nonce: 6n });
+      await expectRevert(registry.write.recordWithSig([r6, await signRecord(owner, r6)], { account: relayer.account }), "InvalidSignature");
+
+      const expired = record({ nonce: 7n, deadline: 1n });
+      await expectRevert(registry.write.recordWithSig([expired, await signRecord(device, expired)], { account: relayer.account }), "SignatureExpired");
+
+      const longUnit = record({ nonce: 8n, unit: "x".repeat(17) });
+      await expectRevert(registry.write.recordWithSig([longUnit, await signRecord(device, longUnit)], { account: relayer.account }), "InvalidRecord");
+
+      const unregistered = record({ deviceId: deviceIdOf(owner.address, "nobody/here/sp9") });
+      await expectRevert(registry.write.recordWithSig([unregistered, await signRecord(device, unregistered)], { account: relayer.account }), "DeviceNotRegistered");
     });
 
-    const callData = encodeFunctionData({
-      abi: target.abi,
-      functionName: "recordAsset",
-      args: ["lote-042", 418n],
-    });
-    const callDataHash = keccak256(callData);
-    const payloadHash = keccak256(toHex(JSON.stringify({ asset: "lote-042", kg: 418 })));
-
-    const intentSig1 = await deviceAccount.signTypedData({
-      domain,
-      types: TYPES,
-      primaryType: "ExecuteIntent",
-      message: {
-        routeHash,
-        target: target.address,
-        callDataHash,
-        payloadHash,
-        nonce: 1n,
-        deadline,
-      },
+    it("rejects high-s (malleable) signatures", async () => {
+      const { viem, registry, relayer, device, record, signRecord, registerViaRelayer } = await setup();
+      await registerViaRelayer();
+      const r = record();
+      const sig = parseSignature(await signRecord(device, r));
+      const malleable = serializeSignature({
+        r: sig.r,
+        s: toHex(SECP256K1_N - BigInt(sig.s), { size: 32 }),
+        yParity: sig.yParity === 0 ? 1 : 0,
+      });
+      await expectRevert(registry.write.recordWithSig([r, malleable], { account: relayer.account }), "InvalidSignature");
     });
 
-    // Must fail before owner whitelists target
-    await assert.rejects(
-      registry.write.executeContractIntentWithSig([
-        routeHash,
-        target.address,
-        callData,
-        payloadHash,
-        1n,
-        deadline,
-        intentSig1,
-      ])
-    );
-
-    // Whitelist target as owner
-    await registry.write.setContractWhitelist([routeHash, target.address, true], {
-      account: externalOwnerClient.account,
+    it("rejects a record whose device id does not match the registration", async () => {
+      const { viem, registry, relayer, owner, device, registration, signRegistration, record, signRecord } = await setup();
+      const r = record({ deviceId: deviceIdOf(owner.address, "alice/other/sp1") });
+      await expectRevert(registry.write.registerAndRecordWithSig(
+          [registration, await signRegistration(owner, ROUTE, owner.address, device.address), r, await signRecord(device, r)],
+          { account: relayer.account },
+        ), "InvalidRecord");
     });
-
-    await registry.write.executeContractIntentWithSig([
-      routeHash,
-      target.address,
-      callData,
-      payloadHash,
-      1n,
-      deadline,
-      intentSig1,
-    ]);
-
-    const lastCaller = (await target.read.lastCaller()) as `0x${string}`;
-    assert.equal(lastCaller.toLowerCase(), registry.address.toLowerCase());
-    assert.equal(await target.read.lastAssetId(), "lote-042");
-    assert.equal(await target.read.lastValue(), 418n);
-    assert.equal(await target.read.callCount(), 1n);
   });
 
-  it("blocks events when Kill Switch is activated by owner (direct or EIP-712)", async () => {
-    const { registry, domain, ownerAccount, deviceAccount } = await setup();
+  describe("policy", () => {
+    it("Kill Switch blocks records; owner can rotate the signer; only the owner can act", async () => {
+      const { viem, registry, relayer, stranger, owner, device, deviceId, domain, record, signRecord, registerViaRelayer } = await setup();
+      await registerViaRelayer();
 
-    const route = "planta/linea-1/sp9";
-    const routeHash = keccak256(toHex(route));
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
+      await expectRevert(registry.write.setPolicy([deviceId, false, device.address], { account: stranger.account }), "NotOwner");
 
-    const ownerSig = await ownerAccount.signTypedData({
-      domain,
-      types: TYPES,
-      primaryType: "RegisterDevice",
-      message: {
-        routeHash,
-        owner: ownerAccount.address,
-        deviceWallet: deviceAccount.address,
-        policyNonce: 0n,
-        deadline,
-      },
+      const pause = await owner.signTypedData({
+        domain, types: TYPES, primaryType: "SetPolicy",
+        message: { deviceId, active: false, signer: device.address, policyNonce: 1n, deadline: FAR_FUTURE },
+      });
+      await registry.write.setPolicyWithSig([deviceId, false, device.address, 1n, FAR_FUTURE, pause], { account: relayer.account });
+
+      const r = record();
+      await expectRevert(registry.write.recordWithSig([r, await signRecord(device, r)], { account: relayer.account }), "DevicePaused");
+
+      await expectRevert(registry.write.setPolicyWithSig([deviceId, false, device.address, 1n, FAR_FUTURE, pause], { account: relayer.account }), "InvalidNonce");
+
+      const newDevice = privateKeyToAccount(generatePrivateKey());
+      const rotate = await owner.signTypedData({
+        domain, types: TYPES, primaryType: "SetPolicy",
+        message: { deviceId, active: true, signer: newDevice.address, policyNonce: 2n, deadline: FAR_FUTURE },
+      });
+      await registry.write.setPolicyWithSig([deviceId, true, newDevice.address, 2n, FAR_FUTURE, rotate], { account: relayer.account });
+
+      await expectRevert(registry.write.recordWithSig([r, await signRecord(device, r)], { account: relayer.account }), "InvalidSignature");
+      await registry.write.recordWithSig([r, await signRecord(newDevice, r)], { account: relayer.account });
     });
 
-    await registry.write.registerDeviceWithSig([
-      routeHash,
-      route,
-      ownerAccount.address,
-      deviceAccount.address,
-      deadline,
-      ownerSig,
-    ]);
-
-    // Pause device via EIP-712 signed by owner (0 ETH on owner)
-    const pauseSig = await ownerAccount.signTypedData({
-      domain,
-      types: TYPES,
-      primaryType: "SetPolicy",
-      message: {
-        routeHash,
-        isActive: false,
-        newDeviceWallet: deviceAccount.address,
-        policyNonce: 1n,
-        deadline,
-      },
+    it("transfers ownership without changing the device id", async () => {
+      const { viem, registry, stranger, deviceId } = await setup();
+      const controller = privateKeyToAccount(generatePrivateKey());
+      const safe = await viem.deployContract("MockSmartAccount", [controller.address]);
+      const device = privateKeyToAccount(generatePrivateKey());
+      // Register directly from the smart account, then hand over to `stranger`.
+      const [funder] = await viem.getWalletClients();
+      await funder.sendTransaction({ to: controller.address, value: 10n ** 18n });
+      const id = deviceIdOf(safe.address, ROUTE);
+      await safe.write.execute(
+        [registry.address, encodeFunctionData({ abi: registry.abi, functionName: "registerDevice", args: [ROUTE, device.address] })],
+        { account: controller },
+      );
+      await safe.write.execute(
+        [registry.address, encodeFunctionData({ abi: registry.abi, functionName: "transferDeviceOwnership", args: [id, stranger.account.address] })],
+        { account: controller },
+      );
+      assert.equal(getAddress((await registry.read.getDevice([id])).owner), getAddress(stranger.account.address));
+      await expectRevert(registry.write.transferDeviceOwnership([id, "0x0000000000000000000000000000000000000000"], { account: stranger.account }), "ZeroAddress");
+      void deviceId;
     });
-
-    await registry.write.setDevicePolicyWithSig([
-      routeHash,
-      false,
-      deviceAccount.address,
-      1n,
-      deadline,
-      pauseSig,
-    ]);
-
-    const payloadHash = keccak256(toHex("{}"));
-    const subjectHash = keccak256(toHex("ping"));
-    const devSig = await deviceAccount.signTypedData({
-      domain,
-      types: TYPES,
-      primaryType: "RecordEvent",
-      message: {
-        routeHash,
-        kind: 1,
-        subjectHash,
-        numericValue: 1n,
-        unit: "unit",
-        payloadHash,
-        nonce: 1n,
-        deadline,
-      },
-    });
-
-    await assert.rejects(
-      registry.write.recordEventWithSig([
-        routeHash,
-        1,
-        subjectHash,
-        1n,
-        "unit",
-        payloadHash,
-        1n,
-        deadline,
-        devSig,
-      ])
-    );
   });
 });

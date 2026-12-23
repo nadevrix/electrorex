@@ -1,0 +1,22 @@
+{
+  "chainId": 421614,
+  "network": "arbitrumSepolia",
+  "seller": "0xfadd71be794b5e2ee051e1291e1b3bce80fd0bce",
+  "DemoStore": {
+    "address": "0xd9309547c396132480a150bbf3687f28ff1da1b8",
+    "transactionHash": "0x41d190dd7e4eaa98f83bafc0e57dcb1ac9cba3d92e9aa89aa5a0bafb7ac23ced",
+    "blockNumber": 340364311
+  },
+  "items": [
+    {
+      "id": 0,
+      "name": "Cold soda",
+      "price": "0.0001"
+    },
+    {
+      "id": 1,
+      "name": "Spare battery",
+      "price": "0.0005"
+    }
+  ]
+}

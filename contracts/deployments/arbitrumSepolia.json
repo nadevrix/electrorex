@@ -1,0 +1,24 @@
+{
+  "chainId": 421614,
+  "network": "arbitrumSepolia",
+  "deployer": "0xfadd71be794b5e2ee051e1291e1b3bce80fd0bce",
+  "deployedAt": "2026-12-23T21:15:00.640Z",
+  "ElectrorexRegistry": {
+    "address": "0x40f78b3f78c7e0060f7b0dcbee954080036a40a6",
+    "transactionHash": "0x6f602eb4efcd70084d07a2925f5e2a886b5d44fd7c69e7551fbe54793f734114",
+    "blockNumber": 340364291,
+    "eip712": {
+      "name": "ElectrorexRegistry",
+      "version": "2"
+    }
+  },
+  "ElectrorexDeviceAccount": {
+    "address": "0x54caec70ed8ee02785b768f37a7722f7063c95e2",
+    "transactionHash": "0x782aac9e5c723617241be1ebf8a18841d47a3ef1edc186e668f75d4185c07451",
+    "blockNumber": 340364446,
+    "eip712": {
+      "name": "ElectrorexDeviceAccount",
+      "version": "1"
+    }
+  }
+}
