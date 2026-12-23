@@ -1,0 +1,12 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // The website, as the plain files that `pnpm build:web` leaves in apps/web/out: free and never asleep.
+  // functions/ passes the API to the gateway (../gateway), at the same address.
+  "name": "electrorex",
+  "pages_build_output_dir": "../../web/out",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  "durable_objects": {
+    "bindings": [{ "name": "GATEWAY", "class_name": "Gateway", "script_name": "electrorex-gateway" }]
+  }
+}
