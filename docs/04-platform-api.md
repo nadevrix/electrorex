@@ -14,7 +14,7 @@ Hardware endpoints (`/v1/hw/*`, `/v1/connect`) are specified in
 | Credential | Header | Can do |
 | :--- | :--- | :--- |
 | **Session token** (dashboard owner) | `Authorization: Bearer <token>` | Everything on the account. Tokens expire after 7 days. |
-| **API Key** `erx_live_…` | `Authorization: Bearer erx_live_…` | Read its server, its devices, their wallets and events; send commands; toggle the Kill Switch; manage webhooks; create devices, and read the secret of each one only in that answer. **Never** sees any other secret (Server Key, secrets of existing devices, webhook secrets), cannot create servers/API keys/contracts, cannot change spending limits or move funds. |
+| **API Key** `erx_live_…` | `Authorization: Bearer erx_live_…` | Read its server, its devices, their wallets and events; send commands; pause a board and lower its limits, but not undo it; manage webhooks; create devices, and read the secret of each one only in that answer. **Never** sees any other secret (Server Key, secrets of existing devices, webhook secrets), cannot create servers/API keys/contracts, cannot change spending limits or move funds. |
 
 | Method & path | Body | Response |
 | :--- | :--- | :--- |
@@ -43,9 +43,9 @@ Hardware endpoints (`/v1/hw/*`, `/v1/connect`) are specified in
 | `GET /v1/devices` | `{devices:[Device + {server_slug, server_name}]}`: every device of the account, or of the API key's server. No secrets. |
 | `DELETE /v1/servers/:slug/devices/:id` | Owner only. Removes the device, its wallet and its history from the platform (on-chain history is permanent). Answers `409` while the wallet still holds ETH or a known token. |
 | `GET /v1/devices/:id` | `{device, balances:{chain, chainId, ethWei, ethFormatted, onChainNonce, isRegisteredOnChain, isActiveOnChain}, deviceSecret?, serverKey?, events:[Event], commands:[Command]}` |
-| `POST /v1/devices/:id/kill` | `{isActive?: boolean}` (toggles if omitted) → `{ok, isActive}` |
-| `POST /v1/devices/:id/policy` | `{dailyLimitEnabled?, maxDailyTx?, walletAccess?: "OPEN" \| "LINKED_ONLY", dailySpendLimit?: "0.05" \| null}` → `{ok, dailyLimitEnabled, maxDailyTx, walletAccess, dailySpendLimit}`. The last two are for the owner only. |
-| `POST /v1/devices/:id/rotate-secret` | Owner only. → `{deviceSecret}` |
+| `POST /v1/devices/:id/kill` | `{isActive?: boolean}` (toggles if omitted) → `{ok, isActive}`. Turning a paused board back on is for the owner only. What was waiting to be sent when it was paused fails. |
+| `POST /v1/devices/:id/policy` | `{dailyLimitEnabled?, maxDailyTx?, walletAccess?: "OPEN" \| "LINKED_ONLY", dailySpendLimit?: "0.05" \| null}` → `{ok, dailyLimitEnabled, maxDailyTx, walletAccess, dailySpendLimit}`. The last two are for the owner only, as well as raising or turning off the daily limit. |
+| `POST /v1/devices/:id/rotate-secret` | Owner only. → `{deviceSecret}`. Closes the live connections of the board. |
 | `POST /v1/devices/:id/commands` | `{action, params?: object, ttlSeconds?: 10..3600 (default 60)}` → `201 {command:{id, action, params, status:"PENDING", expiresAt, deliveredSockets}}` |
 | `POST /v1/devices/:id/test-event` | Owner only, custodial devices on testnets only. No body. Queues a `DEVICE_RECORD` with subject `test-event` and `data: {"test": true, "source": "dashboard"}`, exactly as if the device had sent it (same limits, Kill Switch and transaction) → `202` with the response of `POST /v1/hw/events`. It does not mark the device as online. |
 | `POST /v1/devices/:id/withdraw` | Owner only, custodial devices only. `{destination, amountWei?}` → `{txHash, amountWei, ethFormatted, explorerUrl}`. Moves ETH out of the device wallet, also while it is paused. Without `amountWei` it takes everything out; an unknown field is rejected. |

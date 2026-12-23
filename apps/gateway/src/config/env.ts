@@ -23,8 +23,9 @@ export interface ChainNetworkConfig extends NetworkDefinition {
 }
 
 const env = process.env;
-export const isProduction = env.NODE_ENV === "production";
 const isTest = env.NODE_ENV === "test";
+/** Unless it is said otherwise: a gateway that nobody configured must not start with keys that anyone can read here. */
+export const isProduction = !isTest && env.NODE_ENV !== "development";
 
 function address(raw: string | undefined): Hex | null {
   const val = (raw ?? "").trim();
@@ -111,7 +112,7 @@ export function enabledChains(): SupportedChainKey[] {
 const relayerPrivateKey = privateKey("RELAYER_PRIVATE_KEY");
 
 export const config = {
-  env: env.NODE_ENV ?? "development",
+  env: isTest ? "test" : isProduction ? "production" : "development",
   isProduction,
   port: int("PORT", 4000, 1, 65535),
   host: env.HOST || "0.0.0.0",
@@ -140,12 +141,15 @@ export const config = {
   defaultDailyTxLimit: int("DEFAULT_DAILY_TX_LIMIT", 1000, 1, 1_000_000),
   hwRateLimitPerMinute: int("HW_RATE_LIMIT_PER_MINUTE", 120, 1, 100_000),
   apiRateLimitPerMinute: int("API_RATE_LIMIT_PER_MINUTE", 300, 1, 100_000),
+  /** Everything that one address may ask for: many boards can share it. */
+  ipRateLimitPerMinute: int("IP_RATE_LIMIT_PER_MINUTE", 1200, 1, 1_000_000),
   authRateLimitPerMinute: int("AUTH_RATE_LIMIT_PER_MINUTE", 10, 1, 10_000),
   /** Model of the assistant: any service with the chat completions format. Without a URL, the host may bring its own. */
   ai: env.AI_URL && env.AI_MODEL ? { url: env.AI_URL, model: env.AI_MODEL, key: env.AI_KEY ?? "" } : null,
   assistantMessagesPerDay: int("ASSISTANT_MESSAGES_PER_DAY", 25, 1, 100_000),
   allowPrivateWebhooks: env.ALLOW_PRIVATE_WEBHOOKS === "true" || (!isProduction && env.ALLOW_PRIVATE_WEBHOOKS !== "false"),
-  trustProxy: env.TRUST_PROXY === "true" || isProduction,
+  /** Proxies in front of this server. With 0 the address of a visitor is the one that connects, whatever its headers say. */
+  trustProxy: int("TRUST_PROXY", 0, 0, 10),
 };
 
 export const GATEWAY_VERSION = "0.2.0";

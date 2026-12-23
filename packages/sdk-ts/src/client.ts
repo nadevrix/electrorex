@@ -171,7 +171,7 @@ export class ElectrorexClient {
     return this.request("GET", `/v1/devices/${seg(deviceId)}`);
   }
 
-  /** `POST /v1/devices/:id/kill`. Omit `isActive` to toggle. */
+  /** `POST /v1/devices/:id/kill`. Omit `isActive` to toggle. Only the owner can turn a paused board back on. */
   setKillSwitch(deviceId: string, isActive?: boolean): Promise<{ ok: boolean; isActive: boolean }> {
     return this.request("POST", `/v1/devices/${seg(deviceId)}/kill`, isActive === undefined ? {} : { isActive });
   }

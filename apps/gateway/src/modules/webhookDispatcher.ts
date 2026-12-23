@@ -11,17 +11,17 @@ export type WebhookEvent = "event.confirmed" | "event.failed" | "event.signed" |
 const RETRY_DELAYS_MS = [1_000, 5_000, 25_000];
 const TIMEOUT_MS = 5_000;
 
-function isPrivateIp(ip: string): boolean {
+export function isPrivateIp(ip: string): boolean {
   if (net.isIPv4(ip)) {
-    const [a, b] = ip.split(".").map(Number) as [number, number];
+    const [a, b, c] = ip.split(".").map(Number) as [number, number, number];
     return (
       a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 168 || (b === 0 && c === 0))) || (a === 198 && (b === 18 || b === 19)) || a >= 224
     );
   }
-  const v6 = ip.toLowerCase();
-  if (v6.startsWith("::ffff:")) return isPrivateIp(v6.slice(7));
-  return v6 === "::" || v6 === "::1" || v6.startsWith("fc") || v6.startsWith("fd") || v6.startsWith("fe80");
+  // Only 2000::/3 is public. Two parts of it carry an IPv4 address inside, which may be private: 2002::/16 and 2001::/32.
+  const [a = 0, b = 0] = ip.split("::")[0]!.split(":").map((part) => parseInt(part, 16) || 0);
+  return a < 0x2000 || a > 0x3fff || a === 0x2002 || (a === 0x2001 && b === 0);
 }
 
 async function addressesOf(host: string): Promise<string[]> {

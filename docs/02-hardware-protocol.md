@@ -62,7 +62,8 @@ canonical = "<timestamp>.<METHOD>.<path>.<route>.<raw body>"
   `{"now": <unix seconds>}`); every gateway response also carries an
   `X-Electrorex-Time` header.
 - Replaying a signed request inside the window is harmless: events are idempotent
-  on `(route, event_id)` and ACKs are idempotent on the command id.
+  on `(route, event_id)` and ACKs are idempotent on the command id. A signed request without
+  `event_id` is known by its signature, so two identical ones in the same second count as one.
 
 **Plain mode (testing only).** `X-Electrorex-Secret: <secret>` or
 `Authorization: Bearer <secret>`. Only acceptable over TLS; meant for `curl`.
@@ -94,7 +95,7 @@ canonical = "<timestamp>.<METHOD>.<path>.<route>.<raw body>"
 
 | Field | Rules |
 | :--- | :--- |
-| `event_id` | Optional but strongly recommended, `[A-Za-z0-9_.:-]{1,64}`. Idempotency key together with the route; the gateway generates one if missing. |
+| `event_id` | Optional but strongly recommended, `[A-Za-z0-9_.:-]{1,64}`. Idempotency key together with the route; if missing, the gateway takes it from the signature, or generates one in plain mode. |
 | `kind` | `DEVICE_RECORD` (default, on-chain `1`) or `CASH_SALE` (on-chain `0`). |
 | `subject` | UTF-8, 1–64 bytes, default `"event"`. On-chain as `keccak256(subject)`. |
 | `value` | Decimal **string** matching `^-?\d{1,60}(\.\d{1,18})?$`, default `"0"`. Encoded losslessly as `int256 value` + `uint8 decimals` = number of fraction digits written (`"-3.25"` → `-325`, `2`; `"12"` → `12`, `0`). |
@@ -225,6 +226,7 @@ gateway → {"t":"AUTH_OK","route":"…","device_id":"0x…","device_wallet":"0x
   `sig` is accepted for testing only.
 - Once authenticated, `AUTH_HELLO`/`AUTH_VERIFY` are rejected with `ERR`: a bridge
   MUST NOT forward authentication frames coming from its serial devices.
+- When the key that opened a connection is replaced, the gateway closes it with code `4003`.
 - Unauthenticated sockets are closed after 30 s; any frame other than
   `AUTH_*`/`PING` before `AUTH_OK` is answered with `ERR`.
 
@@ -315,8 +317,8 @@ All fields are derived exactly as in §3.3 / §3.4. Reference implementations:
    result via `TX_RESULT` and webhooks.
 3. **Store-and-forward:** bridges keep unsent records (with their original `event_id`) and
    flush them in order when the link comes back. Payments are never stored (§7).
-4. **Gas protection:** per-device daily caps (on by default), per-route request
-   rate limits and a per-device Kill Switch stop a malfunctioning device before it
+4. **Gas protection:** per-device daily caps (on by default), request rate limits per board
+   and per address, and a per-device Kill Switch stop a malfunctioning device before it
    reaches the relayer.
 5. **Command TTL:** commands carry `expires_at`; expired commands are never
    delivered and devices must refuse to execute them.

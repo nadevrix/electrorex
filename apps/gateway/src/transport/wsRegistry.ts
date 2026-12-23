@@ -59,6 +59,11 @@ export class WsRegistry implements LiveBoards {
     return sent;
   }
 
+  disconnect(route: string): void {
+    const serving = [...this.byRoute, ...this.byServer].filter(([key]) => key === route || key.startsWith(`${route}/`));
+    for (const ws of new Set(serving.flatMap(([, set]) => [...set]))) ws.close(4003, "Its key is no longer valid");
+  }
+
   closeAll(): void {
     for (const set of [...this.byRoute.values(), ...this.byServer.values()]) {
       for (const ws of set) ws.close(1001, "Server shutting down");

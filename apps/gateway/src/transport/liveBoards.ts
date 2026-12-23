@@ -14,5 +14,7 @@ export interface LiveBoards {
   isConnected(route: string): boolean;
   /** Sends a frame to every socket serving `route`; returns how many received it. */
   send(route: string, frame: object): number;
+  /** Closes the connections of a board, or of a whole server ("<username>/<server>"): their key is no longer valid. */
+  disconnect(route: string): void;
   closeAll(): void;
 }

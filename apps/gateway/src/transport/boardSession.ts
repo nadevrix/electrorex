@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import type { ChainAdapter } from "../chain/types.js";
 import { config } from "../config/env.js";
-import { decryptText, safeEqual, sha256Hex } from "../infra/crypto.js";
+import { decryptText } from "../infra/crypto.js";
 import type { DbClient } from "../infra/db.js";
+import { RateCounter } from "../infra/rateCounter.js";
 import { acknowledgeCommand, pendingCommands } from "../modules/commands.js";
 import { ingestDeviceEvent, type HardwarePayload } from "../modules/eventProcessor.js";
 import {
@@ -10,11 +11,12 @@ import {
   deviceSecrets,
   HardwareAuthError,
   loadDeviceByRoute,
+  provenCredential,
   touchDevice,
-  verifyChallengeSignature,
   type HardwareDevice,
 } from "../modules/hardwareAuth.js";
 import type { TxWorker } from "../modules/txWorker.js";
+import { ValidationError } from "../modules/values.js";
 import { answerQuestion, isWalletAction, performWalletAction } from "../modules/wallet.js";
 import type { BoardSocket, LiveBoards } from "./liveBoards.js";
 import { identity } from "./routes/hardwareRoutes.js";
@@ -30,7 +32,10 @@ export interface SessionDeps {
 export const AUTH_TIMEOUT_MS = 30_000;
 const CHALLENGE_TTL_MS = 60_000;
 const MAX_FRAME_BYTES = 8 * 1024;
+/** Of an answer to a board on a cable, whose line is short. */
 const MAX_ERROR_CHARS = 160;
+/** With the same event_id, because it may have been accepted before it failed: that way it is never done twice. */
+const FAILURE = "The gateway failed. Send it again with the same event_id.";
 
 /** What is remembered of a connection between two messages. Plain data: apps/cloudflare stores it with the socket. */
 export interface SessionState {
@@ -38,22 +43,20 @@ export interface SessionState {
   mode: "device" | "server";
   helloRoute: string;
   challenge: { value: string; expires: number } | null;
-  session: { mode: "device" | "server"; route: string } | null;
+  /** `credential` is the hash of the key that opened it: when that key is replaced, the session is over. */
+  session: { mode: "device" | "server"; route: string; credential: string } | null;
 }
 
 export const newSession = (): SessionState => ({ openedAt: Date.now(), mode: "device", helloRoute: "", challenge: null, session: null });
 
 // Questions reach the network, so they have the same limit as the HTTP endpoints.
-const asked = new Map<string, { since: number; count: number }>();
-function mayAsk(route: string): boolean {
-  const now = Date.now();
-  const seen = asked.get(route);
-  if (!seen || now - seen.since > 60_000) {
-    if (asked.size > 10_000) asked.clear();
-    asked.set(route, { since: now, count: 1 });
-    return true;
-  }
-  return ++seen.count <= config.hwRateLimitPerMinute;
+const asked = new RateCounter();
+
+/** What the board is told about an error. The details of a failure of ours stay in the log. */
+function explain(err: unknown, log: SessionDeps["log"], otherwise: string): { error: string; retry: boolean } {
+  const { statusCode = 500, expose = statusCode < 500, message } = err as Error & { statusCode?: number; expose?: boolean };
+  if (!expose) log.error({ err }, "a message of a board failed");
+  return { error: expose ? message : otherwise, retry: statusCode >= 500 };
 }
 
 /** Answers one message of a board or a bridge (docs/02 §4). */
@@ -65,12 +68,17 @@ export async function onBoardMessage(raw: string | Buffer, socket: BoardSocket, 
 
   /** Resolves the device a post-auth frame refers to, enforcing the session scope. */
   async function frameDevice(msg: Record<string, unknown>): Promise<HardwareDevice> {
-    const route = state.session!.mode === "device" ? state.session!.route : String(msg.route ?? "");
-    if (state.session!.mode === "server" && !route.startsWith(`${state.session!.route}/`)) {
+    const { mode, credential } = state.session!;
+    const route = mode === "device" ? state.session!.route : String(msg.route ?? "");
+    if (mode === "server" && !route.startsWith(`${state.session!.route}/`)) {
       throw new HardwareAuthError("route is outside this server session", 403);
     }
     const device = await loadDeviceByRoute(db, route);
     if (!device) throw new HardwareAuthError("Unknown route", 404);
+    if (credential !== device.server_key_hash && (mode === "server" || credential !== device.device_secret_hash)) {
+      socket.close(4003, "Its key is no longer valid");
+      throw new HardwareAuthError("The key of this connection is no longer valid");
+    }
     assertDeviceUsable(device);
     return device;
   }
@@ -83,36 +91,28 @@ export async function onBoardMessage(raw: string | Buffer, socket: BoardSocket, 
     state.challenge = null; // single use
     if (!route || (!sig && !plain)) throw new HardwareAuthError("AUTH_VERIFY needs route and sig");
     if (sig && (!current || current.expires < Date.now())) throw new HardwareAuthError("Challenge expired; send AUTH_HELLO again");
+    const proof = sig ? { sig, challenge: current!.value, route } : { plain: plain! };
 
     if (state.mode === "server") {
       const [username = "", slug = ""] = route.split("/");
-      const { rows } = await db.query<{ id: string; server_key_hash: string; encrypted_server_key: string }>(
-        `SELECT s.id, s.server_key_hash, s.encrypted_server_key FROM servers s JOIN users u ON u.id = s.user_id
+      const { rows } = await db.query<{ encrypted_server_key: string }>(
+        `SELECT s.encrypted_server_key FROM servers s JOIN users u ON u.id = s.user_id
          WHERE u.username = $1 AND s.slug = $2 AND s.is_active = true`,
         [username, slug]
       );
-      const server = rows[0];
-      const ok =
-        server &&
-        (sig
-          ? verifyChallengeSignature([decryptText(server.encrypted_server_key, config.masterKey)], current!.value, route, sig)
-          : safeEqual(sha256Hex(plain!), server.server_key_hash));
-      if (!ok) throw new HardwareAuthError("Invalid server credentials");
-      state.session = { mode: "server", route: `${username}/${slug}` };
+      const credential = provenCredential(rows.map((s) => decryptText(s.encrypted_server_key, config.masterKey)), proof);
+      if (!credential) throw new HardwareAuthError("Invalid server credentials");
+      state.session = { mode: "server", route: `${username}/${slug}`, credential };
       deps.ws.addServer(state.session.route, socket);
       send({ t: "AUTH_OK", mode: "server", route: state.session.route, server_ts: Math.floor(Date.now() / 1000) });
       return;
     }
 
     const device = await loadDeviceByRoute(db, route);
-    const ok =
-      device &&
-      (sig
-        ? verifyChallengeSignature(deviceSecrets(device), current!.value, route, sig)
-        : safeEqual(sha256Hex(plain!), device.device_secret_hash) || safeEqual(sha256Hex(plain!), device.server_key_hash));
-    if (!ok) throw new HardwareAuthError("Invalid device credentials");
+    const credential = device && provenCredential(deviceSecrets(device), proof);
+    if (!credential) throw new HardwareAuthError("Invalid device credentials");
     assertDeviceUsable(device);
-    state.session = { mode: "device", route };
+    state.session = { mode: "device", route, credential };
     deps.ws.addDevice(route, socket);
     await touchDevice(db, device.id);
     send({ t: "AUTH_OK", mode: "device", ...(await identity(deps, device)), server_ts: Math.floor(Date.now() / 1000) });
@@ -153,16 +153,15 @@ export async function onBoardMessage(raw: string | Buffer, socket: BoardSocket, 
       const reply = { t: "ANSWER", id: msg.id ?? null, ...(state.session.mode === "server" ? { route: msg.route } : {}) };
       try {
         const device = await frameDevice(msg);
-        if (!mayAsk(device.route)) {
+        if (asked.hit(device.route, config.hwRateLimitPerMinute) > 0) {
           send({ ...reply, error: "Too many questions in a minute. Wait a moment.", retry: true });
           return;
         }
         send({ ...reply, ...(await answerQuestion(db, deps.chain, device, msg)) });
       } catch (err) {
-        const { statusCode = 500, expose = statusCode < 500, message } = err as Error & { statusCode?: number; expose?: boolean };
-        if (!expose) log.error({ err }, "a question of a board failed");
+        const { error, retry } = explain(err, log, "Arbitrum did not answer.");
         // With retry, asking the same again later can work.
-        send({ ...reply, error: (expose ? message : "Arbitrum did not answer.").slice(0, MAX_ERROR_CHARS), ...(statusCode >= 500 ? { retry: true } : {}) });
+        send({ ...reply, error: error.slice(0, MAX_ERROR_CHARS), ...(retry && { retry }) });
       }
       return;
     }
@@ -170,7 +169,7 @@ export async function onBoardMessage(raw: string | Buffer, socket: BoardSocket, 
       try {
         const device = await frameDevice(msg);
         const common = { db, chain: deps.chain, device, onQueued: () => deps.worker.kick() };
-        if (type === "WALLET" && !isWalletAction(msg.action)) throw new Error("action must be send, send-nft or call.");
+        if (type === "WALLET" && !isWalletAction(msg.action)) throw new ValidationError("action must be send, send-nft or call.");
         const result = type === "WALLET" && isWalletAction(msg.action)
           ? await performWalletAction({ ...common, action: msg.action, body: msg })
           : await ingestDeviceEvent({
@@ -181,7 +180,7 @@ export async function onBoardMessage(raw: string | Buffer, socket: BoardSocket, 
         send({ t: "TX_RESULT", id: result.eventId, route: result.route, status: result.status, tx: result.txHash, explorer_url: result.explorerUrl, cached: result.cached });
       } catch (err) {
         const route = state.session.mode === "device" ? state.session.route : msg.route;
-        send({ t: "TX_RESULT", id: msg.event_id ?? null, route, status: "REJECTED", error: (err as Error).message });
+        send({ t: "TX_RESULT", id: msg.event_id ?? null, route, status: "REJECTED", error: explain(err, log, FAILURE).error });
       }
       return;
     }
@@ -192,7 +191,7 @@ export async function onBoardMessage(raw: string | Buffer, socket: BoardSocket, 
     }
     throw new HardwareAuthError(`Unknown frame type '${type}'`, 400);
   } catch (err) {
-    send({ t: "ERR", error: err instanceof Error ? err.message : "Request failed" });
+    send({ t: "ERR", error: explain(err, log, FAILURE).error });
   }
 }
 

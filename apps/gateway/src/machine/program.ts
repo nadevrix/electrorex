@@ -45,10 +45,13 @@ export function writeProgram(machine: Machine): Program {
   return machine.board === "RASPBERRY_PI" ? python(machine) : arduino(machine);
 }
 
+/** A comment is one line: nothing in it may start another one, nor continue in the next (a final "\\" does, in C++). */
+const comment = (mark: string, words: string) => `${mark} ${words.replace(/[\p{Cc}\u2028\u2029\\]+/gu, " ")}`;
+
 const header = (machine: Machine, mark: string) => [
-  `${mark} ${machine.title}`,
+  comment(mark, machine.title),
   mark,
-  ...describeRules(machine).flatMap((r) => [`${mark} ${r.when}:`, ...r.then.map((t) => `${mark}   - ${t}`)]),
+  ...describeRules(machine).flatMap((r) => [comment(mark, `${r.when}:`), ...r.then.map((t) => comment(mark, `  - ${t}`))]),
 ];
 
 const missingOf = (names: Names) => (names.all().some((a) => !a.address) ? [MISSING] : []);

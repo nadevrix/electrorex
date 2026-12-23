@@ -8,6 +8,7 @@ import { EvmAdapter } from "./chain/evmAdapter.js";
 import type { ChainAdapter } from "./chain/types.js";
 import { config } from "./config/env.js";
 import type { DbClient } from "./infra/db.js";
+import { RateCounter } from "./infra/rateCounter.js";
 import { notifyResult } from "./modules/notifyResult.js";
 import { TxWorker } from "./modules/txWorker.js";
 import { AUTH_TIMEOUT_MS, newSession, onBoardClosed, onBoardMessage } from "./transport/boardSession.js";
@@ -38,7 +39,7 @@ export async function buildGatewayApp(deps: GatewayAppDeps): Promise<GatewayApp>
   const app = Fastify({
     logger: deps.logger ? { level: config.isProduction ? "info" : "debug" } : false,
     bodyLimit: MAX_BODY_BYTES,
-    trustProxy: config.trustProxy,
+    trustProxy: config.trustProxy > 0 && ((_address, hop) => hop < config.trustProxy),
   });
   const chain = deps.chain ?? new EvmAdapter();
   const ws = new WsRegistry();
@@ -69,6 +70,11 @@ export async function buildGatewayApp(deps: GatewayAppDeps): Promise<GatewayApp>
     origin: config.corsOrigins.length > 0 ? config.corsOrigins : !config.isProduction,
     methods: ["GET", "POST", "DELETE", "OPTIONS"],
     exposedHeaders: ["X-Electrorex-Time", "Retry-After"],
+  });
+  const requests = new RateCounter();
+  app.addHook("onRequest", async (req, reply) => {
+    const wait = req.url === "/health" ? 0 : requests.hit(req.ip, config.ipRateLimitPerMinute);
+    if (wait > 0) return reply.code(429).header("Retry-After", String(wait)).send({ error: `Rate limit exceeded, retry in ${wait} seconds` });
   });
   await app.register(rateLimit, {
     global: true,

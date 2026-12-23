@@ -48,6 +48,21 @@ describe("machines", () => {
     assert.ok(!/^\s*system\(/m.test(code) && !/^#define X/m.test(code));
   });
 
+  it("writes the function of a contract in its own words, not as it came", () => {
+    const call = (fn: string, args: unknown[] = [1], board = "ESP32") =>
+      checkMachine({ ...SODA, board, rules: [{ when: SODA.rules[0]!.when, then: [...SODA.rules[0]!.then, { do: "call_contract", contract: `0x${"11".repeat(20)}`, who: "Store", function: fn, args }] }] });
+    const { machine, problems } = call('buy(uint256 id) returns (uint256)\nsystem("x");');
+    assert.deepEqual(problems, []);
+    assert.equal((machine.rules[0]!.then[1] as { function: string }).function, "buy(uint256)");
+    for (const board of ["ESP32", "RASPBERRY_PI"]) {
+      assert.ok(!viewMachine(call('buy(uint256)\n returns (uint256)\nimport os', [1], board).machine).program.code.includes("import os\n"));
+    }
+    // A comment that ends in "\\" would swallow the next line of a C++ program.
+    const { code } = viewMachine(call("say(string)", ["\\"]).machine).program;
+    assert.ok(!code.split("\n").some((line) => line.startsWith("//") && line.includes("\\")));
+    assert.deepEqual(call("swap((uint256,address)[],bool)", [[], true]).problems, []);
+  });
+
   it("keeps accents in what people read, and out of the names of the program", () => {
     const { machine } = checkMachine({ ...SODA, title: "Máquina de café", parts: [{ id: "café", kind: "relay", label: "Café", drives: "dispenser" }], rules: [{ when: { event: "order", name: "ábrete" }, then: [{ do: "turn_on", part: "café", seconds: 1 }] }] });
     assert.deepEqual([machine.title, machine.parts[0]!.id, machine.parts[0]!.label, machine.rules[0]!.when], ["Máquina de café", "cafe", "Café", { event: "order", name: "ABRETE" }]);

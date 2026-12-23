@@ -52,7 +52,7 @@ export async function loadDeviceByRoute(db: DbClient, route: string): Promise<Ha
 }
 
 /** Both secrets that may authenticate a route: its Device Secret and its server's Server Key. */
-function candidateSecrets(device: HardwareDevice): string[] {
+export function deviceSecrets(device: HardwareDevice): string[] {
   return [
     decryptText(device.encrypted_device_secret, config.masterKey),
     decryptText(device.encrypted_server_key, config.masterKey),
@@ -92,7 +92,7 @@ export async function authenticateHardwareRequest(db: DbClient, cred: HardwareCr
     if (!device) throw unauthorized;
     const canonical = `${ts}.${cred.method.toUpperCase()}.${cred.path}.${cred.route}.${cred.rawBody}`;
     const provided = cred.signature.toLowerCase();
-    const ok = candidateSecrets(device).some((secret) => safeEqual(hmacSha256Hex(secret, canonical), provided));
+    const ok = deviceSecrets(device).some((secret) => safeEqual(hmacSha256Hex(secret, canonical), provided));
     if (!ok) throw unauthorized;
   } else if (cred.plainSecret) {
     if (!device) throw unauthorized;
@@ -106,14 +106,17 @@ export async function authenticateHardwareRequest(db: DbClient, cred: HardwareCr
   return device;
 }
 
-/** WebSocket challenge: sig = HMAC(secret, challenge + "." + route). */
-export function verifyChallengeSignature(secrets: string[], challenge: string, route: string, sig: string): boolean {
-  const msg = `${challenge}.${route}`;
-  return secrets.some((s) => safeEqual(hmacSha256Hex(s, msg), sig.toLowerCase()));
-}
+/** What a board shows to open a live connection: the signature of a challenge, or its secret as it is. */
+export type ChallengeProof = { sig: string; challenge: string; route: string } | { plain: string };
 
-export function deviceSecrets(device: HardwareDevice): string[] {
-  return candidateSecrets(device);
+/** Which of the `secrets` made the proof, as its hash; null when none did. sig = HMAC(secret, challenge + "." + route). */
+export function provenCredential(secrets: string[], proof: ChallengeProof): string | null {
+  const made = secrets.find((secret) =>
+    "sig" in proof
+      ? safeEqual(hmacSha256Hex(secret, `${proof.challenge}.${proof.route}`), proof.sig.toLowerCase())
+      : safeEqual(sha256Hex(proof.plain), sha256Hex(secret))
+  );
+  return made === undefined ? null : sha256Hex(made);
 }
 
 export async function touchDevice(db: DbClient, deviceRef: string): Promise<void> {

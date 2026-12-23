@@ -3,7 +3,7 @@ import { api, createServerWithDevice, createTestApp, hw, registerUser } from "./
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { decodeFunctionData, encodeAbiParameters, erc20Abi, parseAbi, parseEther, verifyMessage, type Address, type Hex } from "viem";
+import { decodeFunctionData, encodeAbiParameters, erc20Abi, HttpRequestError, parseAbi, parseEther, verifyMessage, type Address, type Hex } from "viem";
 import { EvmAdapter } from "../src/chain/evmAdapter.js";
 import type { ChainJob, SignedTx, TokenInfo } from "../src/chain/types.js";
 import type { SupportedChainKey } from "../src/config/env.js";
@@ -22,6 +22,7 @@ class FakeChain extends EvmAdapter {
   tokenBalance: bigint | null = 5_000_000n;
   callResult: { ok: true; data: Hex } | { ok: false; reason: string } = { ok: true, data: "0x" };
   jobs: ChainJob[] = [];
+  failure: Error | null = null;
 
   override isLive() { return this.live; }
   override async getBalance() { return this.balance; }
@@ -34,6 +35,7 @@ class FakeChain extends EvmAdapter {
   override async tryCall() { return this.callResult; }
   override async getOnchainDevice() { return null; }
   override async submit(job: ChainJob, _onchain: unknown, record: (tx: SignedTx) => Promise<void>) {
+    if (this.failure) throw this.failure;
     this.jobs.push(job);
     await record({ txHash: `0x${String(this.jobs.length).padStart(64, "0")}`, rawTx: "0x01", signature: "0x", nonce: 0n });
     return "sent" as const;
@@ -91,7 +93,7 @@ describe("device wallet", () => {
     await ctx.db.close();
   });
   beforeEach(async () => {
-    Object.assign(chain, { live: true, balance: parseEther("1"), tokenBalance: 5_000_000n, callResult: { ok: true, data: "0x" }, jobs: [] });
+    Object.assign(chain, { live: true, balance: parseEther("1"), tokenBalance: 5_000_000n, callResult: { ok: true, data: "0x" }, jobs: [], failure: null });
     board = await createServerWithDevice(ctx.app, token, { server: `Shop ${++n}` });
   });
 
@@ -250,6 +252,52 @@ describe("device wallet", () => {
     assert.equal((await post("call", { contract: STORE, function: "refund(uint256,address)", args: [1, FRIEND] })).status, 400);
     await api(ctx.app, "POST", `/v1/devices/${board.device.id}/kill`, { token, body: { isActive: false } });
     assert.equal((await post("call", buy)).status, 403);
+  });
+
+  it("does not send what was waiting when the owner stopped the board or closed its wallet", async () => {
+    const url = `/v1/devices/${board.device.id}`;
+    const sent = () => chain.jobs.filter((j) => j.route === board.device.route).length;
+    const waiting = async (id: string, act: () => Promise<unknown>) => {
+      // Nothing is sent until the owner has acted: the worker sees it afterwards.
+      const { kick } = ctx.worker;
+      ctx.worker.kick = () => {};
+      try {
+        assert.equal((await post("send", { event_id: id, to: FRIEND, amount: "0.01" })).status, 202);
+        await act();
+      } finally {
+        ctx.worker.kick = kick;
+      }
+      await ctx.worker.drain();
+      const { rows } = await ctx.db.query<{ status: string; error_message: string }>("SELECT status, error_message FROM events WHERE route = $1 AND event_id = $2", [board.device.route, id]);
+      return rows[0]!;
+    };
+    const paused = await waiting("late_1", () => api(ctx.app, "POST", `${url}/kill`, { token, body: { isActive: false } }));
+    assert.deepEqual([paused.status, paused.error_message], ["FAILED", "The board was paused before this was sent."]);
+    await api(ctx.app, "POST", `${url}/kill`, { token, body: { isActive: true } });
+    const closed = await waiting("late_2", () => policy({ walletAccess: "LINKED_ONLY" }));
+    assert.deepEqual([closed.status, sent()], ["FAILED", 0]);
+    assert.match(closed.error_message, /approved contracts/);
+
+    // The approved contracts are for the board: its owner may send anywhere.
+    assert.equal((await api(ctx.app, "POST", `${url}/wallet/send`, { token, body: { event_id: "mine", to: FRIEND, amount: "0.01" } })).status, 202);
+    await ctx.worker.drain();
+    for (let i = 0; i < 100 && sent() === 0; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(sent(), 1);
+  });
+
+  it("does not show the address of our node, which has its key in it", async () => {
+    chain.failure = new HttpRequestError({ url: "https://node.example/v2/SECRET", body: { method: "eth_call" }, details: "fetch failed" });
+    assert.equal((await post("send", { event_id: "leak", to: FRIEND, amount: "0.01" })).status, 202);
+    let shown: string | null = null;
+    for (let i = 0; i < 100 && !shown; i++) {
+      await ctx.worker.drain();
+      shown = (await get("/v1/hw/wallet/actions/leak")).body.error;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.match(shown!, /HTTP request failed/);
+    assert.ok(!/SECRET|node\.example/.test(shown!), shown!);
+    chain.failure = null;
+    await ctx.db.query("UPDATE events SET status = 'FAILED' WHERE event_id = 'leak'");
   });
 
   it("lets only the owner move funds from the dashboard, without the limits of the board", async () => {

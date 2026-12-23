@@ -337,6 +337,7 @@ export async function registerPlatformRoutes(
       sha256Hex(serverKey),
       encryptText(serverKey, config.masterKey),
     ]);
+    deps.ws.disconnect(`${req.auth!.username}/${server.slug}`);
     return { serverKey };
   });
 
@@ -395,6 +396,7 @@ export async function registerPlatformRoutes(
     const funds = await remainingFunds(chain, (await loadDeviceByRoute(db, target.route))!);
     if (funds) throw new HttpError(409, `This wallet still holds ${funds}. Send it somewhere else first: deleting the board deletes its wallet.`);
     await db.query("DELETE FROM devices WHERE id = $1 AND server_id = $2", [id, server.id]);
+    deps.ws.disconnect(target.route);
     return { ok: true };
   });
 
@@ -440,6 +442,8 @@ export async function registerPlatformRoutes(
     const device = await loadDevice(req, (req.params as { id: string }).id);
     const body = (req.body ?? {}) as { isActive?: unknown };
     const isActive = typeof body.isActive === "boolean" ? body.isActive : !device.is_active;
+    // A key may stop a board, but not undo it: whoever stole the key would undo what the owner stopped.
+    if (isActive && !device.is_active) requireOwner(req, "turn a paused board back on");
     await db.query("UPDATE devices SET is_active = $2 WHERE id = $1", [device.id, isActive]);
     return { ok: true, isActive };
   });
@@ -452,6 +456,7 @@ export async function registerPlatformRoutes(
     if (!Number.isInteger(cap) || cap < 1 || cap > 1_000_000) throw new HttpError(400, "maxDailyTx must be 1..1000000.");
     // What the wallet may do is the owner's call, not something an API key can loosen.
     if (body.walletAccess !== undefined || body.dailySpendLimit !== undefined) requireOwner(req, "change what a wallet may do");
+    if ((device.daily_limit_enabled && !enabled) || cap > device.max_daily_tx) requireOwner(req, "raise the limit of a board");
     const access = body.walletAccess ?? device.wallet_access;
     if (access !== "OPEN" && access !== "LINKED_ONLY") throw new HttpError(400, "walletAccess must be OPEN or LINKED_ONLY.");
     let spend = device.daily_spend_limit_wei;
@@ -484,6 +489,7 @@ export async function registerPlatformRoutes(
       sha256Hex(deviceSecret),
       encryptText(deviceSecret, config.masterKey),
     ]);
+    deps.ws.disconnect(device.route);
     return { deviceSecret };
   });
 

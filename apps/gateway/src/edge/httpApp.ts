@@ -1,9 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { config } from "../config/env.js";
+import { RateCounter } from "../infra/rateCounter.js";
 import { errorReply } from "../transport/routes/index.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
-const MINUTE_MS = 60_000;
 
 type Handler = (req: EdgeRequest, reply: EdgeReply) => unknown;
 interface RouteOptions {
@@ -69,7 +69,7 @@ const precedence = (path: string) => path.split("/").map((s) => (s.startsWith(":
  */
 export class EdgeHttpApp {
   private readonly routes: Route[] = [];
-  private readonly seen = new Map<string, { since: number; count: number }>();
+  private readonly requests = new RateCounter();
 
   /** To hand to the functions that register routes. */
   asFastify(): FastifyInstance {
@@ -92,13 +92,7 @@ export class EdgeHttpApp {
 
   /** Counts one request; returns the seconds to wait when `key` has made more than `max` in a minute. */
   limit(key: string, max: number): number {
-    const now = Date.now();
-    let seen = this.seen.get(key);
-    if (!seen || now - seen.since >= MINUTE_MS) {
-      if (this.seen.size > 20_000) this.seen.clear();
-      this.seen.set(key, (seen = { since: now, count: 0 }));
-    }
-    return ++seen.count > max ? Math.ceil((seen.since + MINUTE_MS - now) / 1000) : 0;
+    return this.requests.hit(key, max);
   }
 
   async handle(request: Request, ip: string): Promise<Response> {
@@ -139,7 +133,7 @@ export class EdgeHttpApp {
     const own = route?.options.config?.rateLimit;
     if (path !== "/health") {
       const key = own ? `${route!.path} ${own.keyGenerator?.(req) ?? req.ip}` : req.ip;
-      const wait = this.limit(key, own?.max ?? config.apiRateLimitPerMinute);
+      const wait = this.limit(`all ${req.ip}`, config.ipRateLimitPerMinute) || this.limit(key, own?.max ?? config.apiRateLimitPerMinute);
       if (wait > 0) {
         reply.header("Retry-After", String(wait));
         throw new HttpFailure(429, `Rate limit exceeded, retry in ${wait} seconds`);
@@ -163,10 +157,15 @@ export class EdgeHttpApp {
 
   private async readBody(request: Request, req: EdgeRequest): Promise<void> {
     if (Number(req.headers["content-length"] ?? 0) > MAX_BODY_BYTES) throw new HttpFailure(413, "Request body is too large");
-    const bytes = await request.arrayBuffer();
-    if (bytes.byteLength > MAX_BODY_BYTES) throw new HttpFailure(413, "Request body is too large");
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for await (const part of (request.body ?? []) as AsyncIterable<Uint8Array>) {
+      size += part.byteLength;
+      if (size > MAX_BODY_BYTES) throw new HttpFailure(413, "Request body is too large");
+      parts.push(part);
+    }
     // The exact text: hardware signatures are computed over it.
-    req.rawBody = new TextDecoder().decode(bytes);
+    req.rawBody = new TextDecoder().decode(Buffer.concat(parts));
     if (req.rawBody.trim() === "") return;
     if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) throw new HttpFailure(415, "Send the body as application/json");
     try {

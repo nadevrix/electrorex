@@ -378,21 +378,19 @@ function selectorOf(fn: AbiFunction): string | null {
 }
 
 /** Restricted wallets only reach the contracts, and functions, the owner linked to the server. */
-async function assertLinked(db: DbClient, device: HardwareDevice, call: WalletCall): Promise<void> {
+export async function isLinked(db: DbClient, serverId: string, call: Pick<WalletCall, "target" | "functionName" | "callData">): Promise<boolean> {
   const { rows } = await db.query<{ abi_json: Abi; allowed_functions: string[] }>(
     "SELECT abi_json, allowed_functions FROM server_contracts WHERE server_id = $1 AND lower(contract_address) = lower($2) AND is_active",
-    [device.server_id, call.target]
+    [serverId, call.target]
   );
   const linked = rows[0];
-  const names = linked?.allowed_functions ?? [];
+  if (!linked) return false;
+  const names = linked.allowed_functions;
   // The board says which function it wants, so its name proves nothing: another one can share it. What is
   // compared is the selector, against the ABI that the owner gave. A plain payment has no function.
-  const allowed =
-    linked &&
-    (call.functionName === null
-      ? names.length === 0
-      : linked.abi_json.some((f) => isWriteFunction(f) && (names.length === 0 || names.includes(f.name)) && selectorOf(f) === call.callData.slice(0, 10).toLowerCase()));
-  if (!allowed) throw new ValidationError("This wallet only works with its approved contracts. The owner can change that in Settings.");
+  if (call.functionName === null) return names.length === 0;
+  const selector = call.callData.slice(0, 10).toLowerCase();
+  return linked.abi_json.some((f) => isWriteFunction(f) && (names.length === 0 || names.includes(f.name)) && selectorOf(f) === selector);
 }
 
 async function assertAffordable(db: DbClient, chain: ChainAdapter, key: SupportedChainKey, device: HardwareDevice, call: WalletCall, byOwner: boolean) {
@@ -459,7 +457,9 @@ export async function performWalletAction(params: {
   if (isAddressEqual(call.target, device.device_wallet as Address) || (registry && isAddressEqual(call.target, registry))) {
     throw new ValidationError("A device cannot act on that address.");
   }
-  if (!byOwner && device.wallet_access !== "OPEN") await assertLinked(db, device, call);
+  if (!byOwner && device.wallet_access !== "OPEN" && !(await isLinked(db, device.server_id, call))) {
+    throw new ValidationError("This wallet only works with its approved contracts. The owner can change that in Settings.");
+  }
 
   const result = await exclusive(db, device.id, async (renew) => {
     if (!byOwner) await assertDailyTxLimit(db, device);

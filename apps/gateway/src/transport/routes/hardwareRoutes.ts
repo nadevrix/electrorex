@@ -36,9 +36,23 @@ export const hwRateLimit = {
   rateLimit: {
     max: config.hwRateLimitPerMinute,
     timeWindow: "1 minute",
-    keyGenerator: (req: FastifyRequest) => `hw:${header(req, "x-electrorex-route") ?? req.ip}`,
+    // By address too: anyone can write the name of another board, and would use up its turns.
+    keyGenerator: (req: FastifyRequest) => `hw:${req.ip} ${header(req, "x-electrorex-route") ?? ""}`,
   },
 };
+
+/**
+ * What a board sent. Without an event_id, a signed request is known by its signature: whoever copies it and
+ * sends it again gets the answer of the first one, not another payment.
+ */
+export function hardwareBody(req: FastifyRequest): Record<string, unknown> {
+  const body = { ...(req.body as Record<string, unknown> | undefined) };
+  const signature = header(req, "x-electrorex-signature");
+  if (signature && (body.event_id === undefined || body.event_id === null || body.event_id === "")) {
+    body.event_id = `sig_${signature.toLowerCase().slice(0, 60)}`;
+  }
+  return body;
+}
 
 export function ingestResponse(r: IngestResult) {
   return {
@@ -88,7 +102,7 @@ export async function registerHardwareRoutes(app: FastifyInstance, deps: Deps): 
       chain: deps.chain,
       device,
       action,
-      body: (req.body ?? {}) as HardwarePayload,
+      body: hardwareBody(req) as HardwarePayload,
       onQueued: () => deps.worker.kick(),
     });
     return reply.code(result.cached ? 200 : 202).send(ingestResponse(result));

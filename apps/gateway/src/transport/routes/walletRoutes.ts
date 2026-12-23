@@ -5,7 +5,7 @@ import { touchDevice } from "../../modules/hardwareAuth.js";
 import type { TxWorker } from "../../modules/txWorker.js";
 import { actionStatus, incomingPayment, performWalletAction, readContract, signText, tokenBalance, walletView, type WalletAction } from "../../modules/wallet.js";
 import { HttpError } from "../authMiddleware.js";
-import { authenticate, hwRateLimit, ingestResponse } from "./hardwareRoutes.js";
+import { authenticate, hardwareBody, hwRateLimit, ingestResponse } from "./hardwareRoutes.js";
 
 /** The wallet as seen by its device (docs/02-hardware-protocol.md §3.6). */
 export async function registerWalletRoutes(app: FastifyInstance, deps: { db: DbClient; chain: ChainAdapter; worker: Pick<TxWorker, "kick"> }): Promise<void> {
@@ -27,7 +27,7 @@ export async function registerWalletRoutes(app: FastifyInstance, deps: { db: DbC
 
   const act = (action: WalletAction) => async (req: FastifyRequest, reply: FastifyReply) => {
     const device = await authenticate(req, db);
-    const result = await performWalletAction({ db, chain, device, action, body: bodyOf(req), onQueued: () => deps.worker.kick() });
+    const result = await performWalletAction({ db, chain, device, action, body: hardwareBody(req), onQueued: () => deps.worker.kick() });
     return reply.code(result.cached ? 200 : 202).send(ingestResponse(result));
   };
   app.post("/v1/hw/wallet/send", limited, act("send"));

@@ -1,4 +1,4 @@
-import type { Address, Hex, SignedAuthorization } from "viem";
+import { BaseError, type Address, type Hex, type SignedAuthorization } from "viem";
 import { PermanentChainError } from "../chain/evmAdapter.js";
 import type { ChainAdapter, ChainJob, EventAction, OnchainDevice, SigningMode } from "../chain/types.js";
 import { KIND_CODES, type EventKind } from "../chain/typedData.js";
@@ -6,6 +6,7 @@ import { CHAIN_CONFIGS, parseChainKey, type SupportedChainKey } from "../config/
 import type { DbClient } from "../infra/db.js";
 import type { EventStatus } from "./eventProcessor.js";
 import { eventToApi, type EventRow } from "./serializers.js";
+import { isLinked } from "./wallet.js";
 
 const MAX_ATTEMPTS = 8;
 const RETRY_PENDING_SECONDS = 15;
@@ -32,6 +33,13 @@ interface QueuedEvent extends EventRow {
   encrypted_private_key: string | null;
   owner_address: string;
   wallet_access: "OPEN" | "LINKED_ONLY";
+  is_paused: boolean;
+}
+
+/** Why an action failed, for its owner to read. The errors of the network carry its address, which may have our key in it. */
+function reasonOf(err: unknown): string {
+  const message = err instanceof BaseError ? err.shortMessage : err instanceof Error ? err.message : String(err);
+  return message.replace(/\b(https?|wss?|postgres(ql)?):\/\/\S+/gi, "the network").slice(0, 500);
 }
 
 export type FinalEventHook = (event: ReturnType<typeof eventToApi>, ctx: { userId: string; serverId: string }) => void;
@@ -136,8 +144,9 @@ export class TxWorker {
   private async load(id: string): Promise<QueuedEvent | null> {
     const { rows } = await this.db.query<QueuedEvent>(
       `SELECT e.*, d.signing_mode, d.encrypted_private_key, d.owner_address, d.wallet_access,
+              NOT (d.is_active AND s.is_active) AS is_paused,
               COALESCE(e.edge_authorization, d.edge_authorization) AS edge_authorization
-       FROM events e JOIN devices d ON d.id = e.device_ref WHERE e.id = $1`,
+       FROM events e JOIN devices d ON d.id = e.device_ref JOIN servers s ON s.id = d.server_id WHERE e.id = $1`,
       [id]
     );
     return rows[0] ?? null;
@@ -182,14 +191,26 @@ export class TxWorker {
     const chain = parseChainKey(ev.chain);
 
     try {
-      if (!this.chain.isLive(chain)) {
+      const isLive = this.chain.isLive(chain);
+      if (isLive && ev.status === "SUBMITTED" && ev.tx_hash) return await this.resume(ev, chain);
+      await this.assertStillAllowed(ev);
+      if (!isLive) {
         const signature = await this.chain.signOffchain(this.toJob(ev, chain));
         return await this.finish(ev, "OFFCHAIN_SIGNED", { signature });
       }
-      if (ev.status === "SUBMITTED" && ev.tx_hash) return await this.resume(ev, chain);
       return await this.submit(ev, chain);
     } catch (err) {
       return await this.handleError(ev, err);
+    }
+  }
+
+  /** The owner may have stopped the board, or closed its wallet, while the action waited for its turn. */
+  private async assertStillAllowed(ev: QueuedEvent): Promise<void> {
+    if (ev.is_paused) throw new PermanentChainError("The board was paused before this was sent.");
+    if (ev.by_owner || ev.wallet_access === "OPEN" || !ev.contract_target) return;
+    const call = { target: ev.contract_target as Address, functionName: ev.function_name, callData: (ev.call_data ?? "0x") as Hex };
+    if (!(await isLinked(this.db, ev.server_id, call))) {
+      throw new PermanentChainError("The owner limited this wallet to its approved contracts before this was sent.");
     }
   }
 
@@ -276,7 +297,7 @@ export class TxWorker {
   }
 
   private async handleError(ev: QueuedEvent, err: unknown): Promise<EventStatus> {
-    const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+    const message = reasonOf(err);
     const mayBeSent = ev.raw_tx !== null;
     if (err instanceof PermanentChainError || (!mayBeSent && ev.attempts + 1 >= MAX_ATTEMPTS)) {
       // The rejection may be because the first transaction did go through.

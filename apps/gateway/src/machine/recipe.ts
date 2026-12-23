@@ -1,4 +1,4 @@
-import { isAddress } from "viem";
+import { isAddress, toFunctionSignature } from "viem";
 import { parseFunctionSignature } from "../modules/abi.js";
 import { ValidationError } from "../modules/values.js";
 import { BOARD_PINS, DRIVES, MACHINE_BOARDS, PART_KINDS, partType, type Drives, type MachineBoard, type PartKind } from "./parts.js";
@@ -196,9 +196,10 @@ export function checkMachine(input: unknown): { machine: Machine; problems: stri
           steps.push({ do: "pay", to: address(s.to, at), who: who || "Who gets paid", amount: amount(s.amount, `${at}, amount`), ...token(s.token, at) });
           break;
         case "call_contract": {
-          const signature = typeof s.function === "string" ? s.function.trim() : "";
+          let signature = typeof s.function === "string" ? s.function.trim() : "";
           try {
-            parseFunctionSignature(signature, "write");
+            // As we write it, not as it came: it ends up in a program.
+            signature = toFunctionSignature(parseFunctionSignature(signature, "write"));
           } catch (err) {
             problems.push(`${at}: ${err instanceof ValidationError ? err.message : `"${plain(signature, 60)}" is not a function such as "buy(uint256)".`}`);
           }
