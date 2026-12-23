@@ -1,86 +1,151 @@
-import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import { parseEther } from "viem";
+import { hasDisk, readRepoFile, REPO_ROOT } from "./files.js";
+import { DEFAULT_NETWORK, NETWORKS, type NetworkDefinition, type SupportedChainKey } from "./networks.js";
 
-dotenv.config();
+if (hasDisk()) {
+  dotenv.config({ path: path.join(REPO_ROOT, ".env") });
+  dotenv.config();
+}
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = path.resolve(__dirname, "../../../..");
+export type { SupportedChainKey };
+export type Hex = `0x${string}`;
 
-export type SupportedChainKey = "arbitrum-sepolia" | "arbitrum-one";
-
-export interface ChainNetworkConfig {
+export interface ChainNetworkConfig extends NetworkDefinition {
   key: SupportedChainKey;
-  name: string;
   chainId: number;
-  rpcUrl: string;
-  explorerBaseUrl: string;
-  registryAddress: `0x${string}` | null;
-  isTestnet: boolean;
+  /** Its nodes, in order of preference: the next one answers when one fails. */
+  rpcUrls: string[];
+  registryAddress: Hex | null;
+  /** ElectrorexDeviceAccount implementation that device wallets delegate to (EIP-7702). */
+  accountImplAddress: Hex | null;
 }
 
-function normalizeAddress(raw?: string): `0x${string}` | null {
+const env = process.env;
+export const isProduction = env.NODE_ENV === "production";
+const isTest = env.NODE_ENV === "test";
+
+function address(raw: string | undefined): Hex | null {
   const val = (raw ?? "").trim();
-  if (/^0x[a-fA-F0-9]{40}$/.test(val)) {
-    return val as `0x${string}`;
+  return /^0x[a-fA-F0-9]{40}$/.test(val) ? (val as Hex) : null;
+}
+
+function privateKey(name: string): Hex | null {
+  const raw = (env[name] ?? "").trim();
+  if (!raw) return null;
+  const val = raw.startsWith("0x") ? raw : `0x${raw}`;
+  if (!/^0x[a-fA-F0-9]{64}$/.test(val)) {
+    throw new Error(`${name} must be a 32-byte hex private key.`);
   }
-  return null;
+  return val as Hex;
 }
 
-function resolveRegistryAbiPath(): string {
-  const compiled = path.join(REPO_ROOT, "contracts", "abi", "ElectrorexRegistry.json");
-  if (fs.existsSync(compiled)) return compiled;
-  return path.join(REPO_ROOT, "contracts", "artifacts", "src", "ElectrorexRegistry.sol", "ElectrorexRegistry.json");
+function int(name: string, fallback: number, min: number, max: number): number {
+  const raw = env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name} must be an integer between ${min} and ${max}.`);
+  }
+  return n;
 }
 
-const defaultChainRaw = (process.env.DEFAULT_CHAIN ?? "arbitrum-sepolia").trim();
-export const DEFAULT_CHAIN: SupportedChainKey =
-  defaultChainRaw === "arbitrum-one" ? "arbitrum-one" : "arbitrum-sepolia";
+function ether(name: string, fallback: string): bigint {
+  const raw = env[name] || fallback;
+  if (!/^\d+(\.\d{1,18})?$/.test(raw)) throw new Error(`${name} must be an amount such as 0.05.`);
+  return parseEther(raw);
+}
 
-const sharedRegistry = normalizeAddress(process.env.ELECTROREX_REGISTRY_ADDRESS);
+/** Addresses recorded by `contracts/scripts/deploy.ts`, used when no env override is set. */
+function deployed(network: string, contract: "ElectrorexRegistry" | "ElectrorexDeviceAccount"): Hex | null {
+  if (isTest) return null;
+  const file = readRepoFile(`contracts/deployments/${network}.json`);
+  return file ? address(JSON.parse(file)[contract]?.address) : null;
+}
 
-export const CHAIN_CONFIGS: Record<SupportedChainKey, ChainNetworkConfig> = {
-  "arbitrum-sepolia": {
-    key: "arbitrum-sepolia",
-    name: "Arbitrum Sepolia",
-    chainId: 421614,
-    rpcUrl: process.env.ARBITRUM_SEPOLIA_RPC_URL ?? "https://sepolia-rollup.arbitrum.io/rpc",
-    explorerBaseUrl: "https://sepolia.arbiscan.io",
-    registryAddress: normalizeAddress(process.env.ELECTROREX_REGISTRY_SEPOLIA) ?? sharedRegistry,
-    isTestnet: true,
-  },
-  "arbitrum-one": {
-    key: "arbitrum-one",
-    name: "Arbitrum One",
-    chainId: 42161,
-    rpcUrl: process.env.ARBITRUM_ONE_RPC_URL ?? "https://arb1.arbitrum.io/rpc",
-    explorerBaseUrl: "https://arbiscan.io",
-    registryAddress: normalizeAddress(process.env.ELECTROREX_REGISTRY_ONE) ?? sharedRegistry,
-    isTestnet: false,
-  },
-};
+function secret(name: string, devFallback: string): string {
+  const val = (env[name] ?? "").trim();
+  if (val) {
+    if (isProduction && val.length < 32) throw new Error(`${name} must be at least 32 characters in production.`);
+    return val;
+  }
+  if (isProduction) throw new Error(`${name} is required in production.`);
+  return devFallback;
+}
+
+function networkConfig(key: SupportedChainKey): ChainNetworkConfig {
+  const net: NetworkDefinition = NETWORKS[key];
+  const suffix = key.toUpperCase().replace(/-/g, "_"); // arbitrum-sepolia -> ARBITRUM_SEPOLIA
+  const deployment = key.replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase()); // -> arbitrumSepolia
+  return {
+    ...net,
+    key,
+    chainId: net.viemChain.id,
+    rpcUrls: (env[`${suffix}_RPC_URL`] || net.defaultRpcUrl).split(",").map((url) => url.trim()),
+    registryAddress: address(env[`REGISTRY_ADDRESS_${suffix}`]) ?? deployed(deployment, "ElectrorexRegistry"),
+    accountImplAddress: address(env[`DEVICE_ACCOUNT_ADDRESS_${suffix}`]) ?? deployed(deployment, "ElectrorexDeviceAccount"),
+  };
+}
+
+export const CHAIN_KEYS = Object.keys(NETWORKS) as SupportedChainKey[];
+
+export const CHAIN_CONFIGS = Object.fromEntries(CHAIN_KEYS.map((key) => [key, networkConfig(key)])) as Record<
+  SupportedChainKey,
+  ChainNetworkConfig
+>;
+
+const isChainKey = (raw: unknown): raw is SupportedChainKey => CHAIN_KEYS.includes(raw as SupportedChainKey);
 
 export function parseChainKey(raw?: string | null): SupportedChainKey {
-  if (raw === "arbitrum-one") return "arbitrum-one";
-  if (raw === "arbitrum-sepolia") return "arbitrum-sepolia";
-  return DEFAULT_CHAIN;
+  return isChainKey(raw) ? raw : config.defaultChain;
 }
 
+/** Chains on which new servers may be created: the default chain plus any chain with a registry. */
+export function enabledChains(): SupportedChainKey[] {
+  return CHAIN_KEYS.filter(
+    (k) => k === config.defaultChain || CHAIN_CONFIGS[k].registryAddress !== null
+  );
+}
+
+const relayerPrivateKey = privateKey("RELAYER_PRIVATE_KEY");
+
 export const config = {
-  port: Number(process.env.PORT ?? 4000),
-  databaseUrl:
-    process.env.DATABASE_URL ?? "postgres://electrorex:electrorex@127.0.0.1:5432/electrorex",
-  databaseSsl: process.env.DATABASE_SSL === "true",
-  defaultChain: DEFAULT_CHAIN,
-  relayerPrivateKey: (process.env.RELAYER_PRIVATE_KEY ?? "").trim(),
-  masterKey: process.env.MASTER_KEY ?? "electrorex-local-master-key-dev",
-  sessionSecret: process.env.SESSION_SECRET ?? "electrorex-local-session-secret-dev",
-  workerPollIntervalMs: Math.max(500, Number(process.env.WORKER_POLL_INTERVAL_MS ?? 2000)),
-  syncConfirmOnRequest: process.env.SYNC_CONFIRM_ON_REQUEST === "true",
-  registryAbiPath: resolveRegistryAbiPath(),
-  arduinoSdkDir: path.join(REPO_ROOT, "packages", "sdk-arduino"),
-  pythonSdkDir: path.join(REPO_ROOT, "packages", "sdk-python"),
-  nodeBridgeDir: path.join(REPO_ROOT, "packages", "s1-bridge"),
-  nodeSdkDir: path.join(REPO_ROOT, "packages", "sdk-ts"),
+  env: env.NODE_ENV ?? "development",
+  isProduction,
+  port: int("PORT", 4000, 1, 65535),
+  host: env.HOST || "0.0.0.0",
+  databaseUrl: env.DATABASE_URL || "postgres://electrorex:electrorex@127.0.0.1:5432/electrorex",
+  databaseSsl: env.DATABASE_SSL === "true" ? true : env.DATABASE_SSL === "false" ? false : null,
+  defaultChain: isChainKey(env.DEFAULT_CHAIN) ? env.DEFAULT_CHAIN : DEFAULT_NETWORK,
+  /** Native coin a new device may spend in 24 hours. */
+  defaultDailySpendWei: ether("DEFAULT_DAILY_SPEND_ETH", "0.05"),
+  /** Most gas the relayer pays for a single device action. */
+  maxSponsoredGas: BigInt(int("MAX_SPONSORED_GAS", 1_500_000, 100_000, 30_000_000)),
+  /** Pays gas for every transaction. Holds only ETH. */
+  relayerPrivateKey,
+  /**
+   * Owner of custodial devices on-chain (pause, rotate, allow-list). Defaults to the relayer key;
+   * keep it separate in production so a leaked hot relayer key cannot take over devices.
+   */
+  ownerPrivateKey: privateKey("PLATFORM_OWNER_PRIVATE_KEY") ?? relayerPrivateKey,
+  masterKey: secret("MASTER_KEY", "electrorex-local-development-master-key"),
+  sessionSecret: secret("SESSION_SECRET", "electrorex-local-development-session-secret"),
+  sessionTtlSeconds: int("SESSION_TTL_SECONDS", 7 * 24 * 3600, 300, 90 * 24 * 3600),
+  corsOrigins: (env.CORS_ORIGINS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  workerPollIntervalMs: int("WORKER_POLL_INTERVAL_MS", 2000, 200, 60_000),
+  defaultDailyTxLimit: int("DEFAULT_DAILY_TX_LIMIT", 1000, 1, 1_000_000),
+  hwRateLimitPerMinute: int("HW_RATE_LIMIT_PER_MINUTE", 120, 1, 100_000),
+  apiRateLimitPerMinute: int("API_RATE_LIMIT_PER_MINUTE", 300, 1, 100_000),
+  authRateLimitPerMinute: int("AUTH_RATE_LIMIT_PER_MINUTE", 10, 1, 10_000),
+  /** Model of the assistant: any service with the chat completions format. Without a URL, the host may bring its own. */
+  ai: env.AI_URL && env.AI_MODEL ? { url: env.AI_URL, model: env.AI_MODEL, key: env.AI_KEY ?? "" } : null,
+  assistantMessagesPerDay: int("ASSISTANT_MESSAGES_PER_DAY", 25, 1, 100_000),
+  allowPrivateWebhooks: env.ALLOW_PRIVATE_WEBHOOKS === "true" || (!isProduction && env.ALLOW_PRIVATE_WEBHOOKS !== "false"),
+  trustProxy: env.TRUST_PROXY === "true" || isProduction,
 };
+
+export const GATEWAY_VERSION = "0.2.0";

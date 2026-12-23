@@ -1,757 +1,336 @@
+import "./env.js";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { describe, it } from "node:test";
-import { keccak256, toHex } from "viem";
+import fs from "node:fs";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { keccak256, toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { buildGatewayApp } from "../src/app.js";
-import { ArbitrumAdapter, REGISTRY_EIP712_TYPES } from "../src/chain/arbitrumAdapter.js";
-import type { DbClient } from "../src/infra/db.js";
+import { REGISTRY_TYPES, registryDomain, computeDeviceId } from "../src/chain/typedData.js";
+import { REPO_ROOT } from "../src/config/files.js";
+import { encodeValue } from "../src/modules/values.js";
+import { api, createServerWithDevice, createTestApp, hw, registerUser } from "./helpers.js";
 
-/**
- * Lightweight deterministic in-memory PostgreSQL stub covering gateway SQL queries
- * so unit/integration tests run offline without external database dependencies.
- */
-class InMemoryDb implements DbClient {
-  users: Array<Record<string, any>> = [];
-  servers: Array<Record<string, any>> = [];
-  apiKeys: Array<Record<string, any>> = [];
-  devices: Array<Record<string, any>> = [];
-  contracts: Array<Record<string, any>> = [];
-  events: Array<Record<string, any>> = [];
-  commands: Array<Record<string, any>> = [];
-  webhooks: Array<Record<string, any>> = [];
-  webhookLogs: Array<Record<string, any>> = [];
+const vectors = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "docs", "protocol-test-vectors.json"), "utf8"));
 
-  async query<T = any>(
-    rawSql: string,
-    params: unknown[] = []
-  ): Promise<{ rows: T[]; rowCount: number | null }> {
-    const sql = rawSql.replace(/\s+/g, " ").trim();
+describe("protocol helpers", () => {
+  it("reproduces the canonical test vectors", () => {
+    const v = vectors.http_signed_request;
+    assert.equal(crypto.createHmac("sha256", v.secret).update(v.canonical).digest("hex"), v.signature_hex);
+    const e = vectors.edge_record_event;
+    assert.equal(computeDeviceId(e.owner, e.route), e.device_id);
+  });
 
-    if (sql.startsWith("SELECT id FROM users WHERE username = $1")) {
-      const rows = this.users.filter((u) => u.username === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.startsWith("INSERT INTO users")) {
-      const user = { id: crypto.randomUUID(), username: params[0], password_hash: params[1] };
-      this.users.push(user);
-      return { rows: [{ id: user.id, username: user.username }] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("SELECT id, username, password_hash FROM users WHERE username = $1")) {
-      const rows = this.users.filter((u) => u.username === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.startsWith("SELECT id, username FROM users WHERE id = $1")) {
-      const rows = this.users.filter((u) => u.id === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
+  it("encodes decimal values losslessly", () => {
+    assert.deepEqual(encodeValue("-3.25"), { text: "-3.25", scaled: -325n, decimals: 2 });
+    assert.deepEqual(encodeValue("12"), { text: "12", scaled: 12n, decimals: 0 });
+    assert.deepEqual(encodeValue("0.000000000000000001"), { text: "0.000000000000000001", scaled: 1n, decimals: 18 });
+    assert.throws(() => encodeValue("1e5"));
+    assert.throws(() => encodeValue("5,00"));
+  });
+});
 
-    if (sql.includes("FROM api_keys ak JOIN users u")) {
-      const ak = this.apiKeys.find((k) => k.key_hash === params[0] && !k.revoked_at);
-      if (!ak) return { rows: [] as T[], rowCount: 0 };
-      const u = this.users.find((x) => x.id === ak.user_id)!;
-      const s = this.servers.find((x) => x.id === ak.server_id)!;
-      return {
-        rows: [
-          {
-            user_id: ak.user_id,
-            server_id: ak.server_id,
-            server_slug: s.slug,
-            username: u.username,
-          },
-        ] as T[],
-        rowCount: 1,
-      };
-    }
-    if (sql.startsWith("UPDATE api_keys SET last_used_at")) {
-      return { rows: [] as T[], rowCount: 1 };
-    }
+describe("gateway (off-chain mode, real Postgres)", () => {
+  let ctx: Awaited<ReturnType<typeof createTestApp>>;
+  let token: string;
+  let setup: Awaited<ReturnType<typeof createServerWithDevice>>;
 
-    if (sql.startsWith("SELECT COUNT(*) AS cnt FROM servers")) {
-      const cnt = sql.includes("WHERE id = $1")
-        ? this.servers.filter((s) => s.id === params[0]).length
-        : this.servers.filter((s) => s.user_id === params[0]).length;
-      return { rows: [{ cnt: String(cnt) }] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE is_online = true) AS online FROM devices WHERE")) {
-      const list = sql.includes("server_id = $1")
-        ? this.devices.filter((d) => d.server_id === params[0])
-        : this.devices.filter((d) => d.user_id === params[0]);
-      return {
-        rows: [{ total: String(list.length), online: String(list.filter((d) => d.is_online).length) }] as T[],
-        rowCount: 1,
-      };
-    }
-    if (sql.includes("FROM events WHERE") && sql.includes("FILTER (WHERE status IN")) {
-      const list = sql.includes("server_id = $1")
-        ? this.events.filter((e) => e.server_id === params[0])
-        : this.events.filter((e) => e.user_id === params[0]);
-      return {
-        rows: [
-          {
-            total: String(list.length),
-            confirmed: String(
-              list.filter((e) => e.status === "TX_CONFIRMED" || e.status === "OFFCHAIN_SIGNED").length
-            ),
-            queued: String(list.filter((e) => e.status === "QUEUED").length),
-            failed: String(list.filter((e) => e.status === "FAILED").length),
-          },
-        ] as T[],
-        rowCount: 1,
-      };
-    }
-    if (sql.startsWith("SELECT COUNT(*) AS cnt FROM server_contracts")) {
-      const list = sql.includes("server_id = $1")
-        ? this.contracts.filter((c) => c.server_id === params[0] && c.is_active)
-        : this.contracts.filter((c) => c.user_id === params[0] && c.is_active);
-      return { rows: [{ cnt: String(list.length) }] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("SELECT COUNT(*) AS cnt FROM api_keys")) {
-      const list = sql.includes("server_id = $1")
-        ? this.apiKeys.filter((k) => k.server_id === params[0] && !k.revoked_at)
-        : this.apiKeys.filter((k) => k.user_id === params[0] && !k.revoked_at);
-      return { rows: [{ cnt: String(list.length) }] as T[], rowCount: 1 };
-    }
+  before(async () => {
+    ctx = await createTestApp();
+    token = await registerUser(ctx.app, "alice");
+    setup = await createServerWithDevice(ctx.app, token);
+  });
+  after(async () => {
+    await ctx.app.close();
+    await ctx.db.close();
+  });
 
-    if (sql.startsWith("SELECT slug FROM servers WHERE user_id = $1")) {
-      return { rows: this.servers.filter((s) => s.user_id === params[0]) as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("SELECT id FROM servers WHERE user_id = $1 AND slug = $2")) {
-      const rows = this.servers.filter((s) => s.user_id === params[0] && s.slug === params[1]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.startsWith("INSERT INTO servers")) {
-      const srv = {
-        id: crypto.randomUUID(),
-        user_id: params[0],
-        slug: params[1],
-        name: params[2],
-        chain: params[3],
-        chain_id: params[4],
-        server_key_hash: params[5],
-        encrypted_server_key: params[6],
-        is_active: true,
-        created_at: new Date().toISOString(),
-      };
-      this.servers.push(srv);
-      return { rows: [srv] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("SELECT s.id, s.slug, s.name, s.chain")) {
-      const list = sql.includes("WHERE s.id = $1")
-        ? this.servers.filter((s) => s.id === params[0])
-        : this.servers.filter((s) => s.user_id === params[0]);
-      const rows = list.map((s) => ({
-        ...s,
-        device_count: this.devices.filter((d) => d.server_id === s.id).length,
-        online_count: this.devices.filter((d) => d.server_id === s.id && d.is_online).length,
-      }));
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.startsWith("SELECT * FROM servers WHERE user_id = $1 AND slug = $2")) {
-      const rows = this.servers.filter((s) => s.user_id === params[0] && s.slug === params[1]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
+  describe("accounts", () => {
+    it("rejects weak passwords and duplicate usernames", async () => {
+      assert.equal((await api(ctx.app, "POST", "/v1/auth/register", { body: { username: "bob", password: "1234" } })).status, 400);
+      assert.equal((await api(ctx.app, "POST", "/v1/auth/register", { body: { username: "alice", password: "another-long-pass" } })).status, 409);
+      const login = await api(ctx.app, "POST", "/v1/auth/login", { body: { username: "alice", password: "wrong-password" } });
+      assert.equal(login.status, 401);
+    });
 
-    if (sql.startsWith("SELECT slug FROM devices WHERE server_id = $1")) {
-      return { rows: this.devices.filter((d) => d.server_id === params[0]) as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("SELECT id FROM devices WHERE route = $1")) {
-      const rows = this.devices.filter((d) => d.route === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.startsWith("INSERT INTO devices")) {
-      const dev = {
-        id: crypto.randomUUID(),
-        user_id: params[0],
-        server_id: params[1],
-        slug: params[2],
-        name: params[3],
-        route: params[4],
-        chip_type: params[5],
-        chain: params[6],
-        signing_mode: params[7],
-        device_wallet: params[8],
-        encrypted_secret_key: params[9],
-        device_secret_hash: params[10],
-        encrypted_device_secret: params[11],
-        owner_address: params[12],
-        onchain_registered: false,
-        is_active: true,
-        is_online: false,
-        last_seen_at: null,
-        last_nonce: 0,
-        daily_limit_enabled: false,
-        max_daily_tx: 100,
-        created_at: new Date().toISOString(),
-      };
-      this.devices.push(dev);
-      return { rows: [dev] as T[], rowCount: 1 };
-    }
-    if (sql.includes("FROM devices WHERE server_id = $1 ORDER BY")) {
-      const rows = this.devices.filter((d) => d.server_id === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.includes("FROM devices d JOIN servers s ON s.id = d.server_id WHERE d.route = $1")) {
-      const d = this.devices.find((x) => x.route === params[0]);
-      if (!d) return { rows: [] as T[], rowCount: 0 };
-      const s = this.servers.find((x) => x.id === d.server_id)!;
-      return {
-        rows: [
-          {
-            ...d,
-            server_slug: s.slug,
-            server_name: s.name,
-            server_is_active: s.is_active,
-            server_key_hash: s.server_key_hash,
-          },
-        ] as T[],
-        rowCount: 1,
-      };
-    }
-    if (sql.includes("FROM devices d JOIN servers s ON s.id = d.server_id WHERE d.id = $1 AND d.user_id = $2")) {
-      const d = this.devices.find((x) => x.id === params[0] && x.user_id === params[1]);
-      if (!d) return { rows: [] as T[], rowCount: 0 };
-      const s = this.servers.find((x) => x.id === d.server_id)!;
-      return {
-        rows: [
-          {
-            ...d,
-            server_slug: s.slug,
-            server_name: s.name,
-            encrypted_server_key: s.encrypted_server_key,
-          },
-        ] as T[],
-        rowCount: 1,
-      };
-    }
+    it("rejects forged session tokens", async () => {
+      const [payload] = token.split(".");
+      const forged = `${payload}.${Buffer.from("nope").toString("base64url")}`;
+      assert.equal((await api(ctx.app, "GET", "/v1/auth/me", { token: forged })).status, 401);
+      assert.equal((await api(ctx.app, "GET", "/v1/auth/me", { token })).status, 200);
+    });
 
-    if (sql.startsWith("UPDATE devices SET is_active = $1 WHERE id = $2")) {
-      const d = this.devices.find((x) => x.id === params[1]);
-      if (d) d.is_active = params[0];
-      return { rows: [] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("UPDATE devices SET daily_limit_enabled = $1, max_daily_tx = $2 WHERE id = $3")) {
-      const d = this.devices.find((x) => x.id === params[2]);
-      if (d) {
-        d.daily_limit_enabled = params[0];
-        d.max_daily_tx = params[1];
+    it("only allows networks that are enabled on this gateway", async () => {
+      const res = await api(ctx.app, "POST", "/v1/servers", { token, body: { name: "Mainnet try", chain: "arbitrum-one" } });
+      assert.equal(res.status, 400);
+      const health = await api(ctx.app, "GET", "/health");
+      assert.deepEqual(health.body.enabledChains, ["arbitrum-sepolia"]);
+    });
+  });
+
+  describe("multi-tenant isolation", () => {
+    it("scopes API keys to one server and never exposes secrets to them", async () => {
+      const key = await api(ctx.app, "POST", `/v1/servers/${setup.server.slug}/api-keys`, { token, body: { name: "erp" } });
+      assert.equal(key.status, 201);
+      const apiKey = key.body.apiKey as string;
+
+      const other = await api(ctx.app, "POST", "/v1/servers", { token, body: { name: "Energy Plant" } });
+      assert.equal((await api(ctx.app, "GET", `/v1/servers/${other.body.server.slug}`, { token: apiKey })).status, 403);
+      assert.equal((await api(ctx.app, "POST", "/v1/servers", { token: apiKey, body: { name: "x" } })).status, 403);
+
+      const view = await api(ctx.app, "GET", `/v1/servers/${setup.server.slug}`, { token: apiKey });
+      assert.equal(view.status, 200);
+      assert.equal(view.body.serverKey, undefined);
+      assert.equal(view.body.devices[0].deviceSecret, undefined);
+
+      const ownerView = await api(ctx.app, "GET", `/v1/servers/${setup.server.slug}`, { token });
+      assert.equal(ownerView.body.serverKey, setup.serverKey);
+    });
+
+    it("hides other users' devices", async () => {
+      const mallory = await registerUser(ctx.app, "mallory");
+      assert.equal((await api(ctx.app, "GET", `/v1/devices/${setup.device.id}`, { token: mallory })).status, 404);
+    });
+  });
+
+  describe("hardware ingestion", () => {
+    const route = () => setup.device.route as string;
+
+    it("accepts signed events, is idempotent per event_id and encodes values exactly", async () => {
+      const body = { event_id: "evt_001", kind: "CASH_SALE", subject: "slot-1", value: "5.00", unit: "BOB", data: { pulses: 5 } };
+      const first = await hw(ctx.app, "POST", "/v1/hw/events", route(), setup.deviceSecret, body);
+      assert.equal(first.status, 202);
+      assert.equal(first.body.status, "QUEUED");
+      assert.equal(first.body.device_wallet, setup.device.device_wallet);
+
+      const again = await hw(ctx.app, "POST", "/v1/hw/events", route(), setup.deviceSecret, body);
+      assert.equal(again.status, 200);
+      assert.equal(again.body.cached, true);
+
+      const { rows } = await ctx.db.query<{ value_scaled: string; decimals: number; payload_hash: string }>(
+        "SELECT value_scaled, decimals, payload_hash FROM events WHERE event_id = 'evt_001'"
+      );
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.value_scaled, "500");
+      assert.equal(rows[0]!.decimals, 2);
+      assert.equal(rows[0]!.payload_hash, keccak256(toHex('{"pulses":5}')));
+    });
+
+    it("accepts the Server Key for any route of its server", async () => {
+      const res = await hw(ctx.app, "POST", "/v1/hw/events", route(), setup.serverKey, { event_id: "evt_srv", value: "-3.25", unit: "C" });
+      assert.equal(res.status, 202);
+    });
+
+    it("rejects bad signatures, stale timestamps and unknown routes without leaking which", async () => {
+      const bad = await hw(ctx.app, "POST", "/v1/hw/events", route(), "sec_live_wrong", { value: "1" });
+      assert.equal(bad.status, 401);
+      const stale = await hw(ctx.app, "POST", "/v1/hw/events", route(), setup.deviceSecret, { value: "1" }, { timestamp: 1_000_000 });
+      assert.equal(stale.status, 401);
+      const unknown = await hw(ctx.app, "POST", "/v1/hw/events", "alice/nope/sp9", setup.deviceSecret, { value: "1" });
+      assert.equal(unknown.status, 401);
+      assert.equal(unknown.body.error, bad.body.error);
+    });
+
+    it("validates payloads", async () => {
+      for (const body of [{ value: "1e3" }, { unit: "has space" }, { subject: "x".repeat(65) }, { kind: "MINT" }, { data_json: "{bad" }]) {
+        const res = await hw(ctx.app, "POST", "/v1/hw/events", route(), setup.deviceSecret, body);
+        assert.equal(res.status, 400, JSON.stringify(body));
       }
-      return { rows: [] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("UPDATE devices SET last_nonce = last_nonce + 1")) {
-      const d = this.devices.find((x) => x.id === params[0]);
-      if (!d) return { rows: [] as T[], rowCount: 0 };
-      d.last_nonce = Number(d.last_nonce) + 1;
-      d.is_online = true;
-      return { rows: [{ last_nonce: String(d.last_nonce) }] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("UPDATE devices SET last_nonce = $2")) {
-      const d = this.devices.find((x) => x.id === params[0] && Number(x.last_nonce) < Number(params[1]));
-      if (!d) return { rows: [] as T[], rowCount: 0 };
-      d.last_nonce = Number(params[1]);
-      d.is_online = true;
-      return { rows: [{ last_nonce: String(d.last_nonce) }] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("UPDATE devices SET is_online = true")) {
-      const d = this.devices.find((x) => x.id === params[0]);
-      if (d) d.is_online = true;
-      return { rows: [] as T[], rowCount: 1 };
-    }
+    });
 
-    if (sql.startsWith("INSERT INTO server_contracts")) {
-      const existing = this.contracts.find(
-        (c) => c.server_id === params[1] && c.contract_address === params[4]
-      );
-      if (existing) {
-        existing.name = params[2];
-        existing.abi_json = JSON.parse(String(params[5]));
-        existing.allowed_functions = params[6];
-        existing.is_active = true;
-        return { rows: [existing] as T[], rowCount: 1 };
-      }
-      const c = {
-        id: crypto.randomUUID(),
-        user_id: params[0],
-        server_id: params[1],
-        name: params[2],
-        chain: params[3],
-        contract_address: params[4],
-        abi_json: JSON.parse(String(params[5])),
-        allowed_functions: params[6],
-        is_active: true,
-        created_at: new Date().toISOString(),
-      };
-      this.contracts.push(c);
-      return { rows: [c] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("SELECT allowed_functions, is_active FROM server_contracts")) {
-      const rows = this.contracts.filter(
-        (c) => c.server_id === params[0] && c.contract_address.toLowerCase() === String(params[1]).toLowerCase()
-      );
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.startsWith("SELECT abi_json FROM server_contracts")) {
-      const rows = this.contracts.filter(
-        (c) => c.server_id === params[0] && c.contract_address.toLowerCase() === String(params[1]).toLowerCase()
-      );
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.includes("FROM server_contracts WHERE server_id = $1")) {
-      const rows = this.contracts.filter((c) => c.server_id === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
+    it("returns the device identity and the gateway clock", async () => {
+      const id = await hw(ctx.app, "GET", "/v1/hw/identity", route(), setup.deviceSecret);
+      assert.equal(id.status, 200);
+      assert.equal(id.body.device_id, setup.device.device_id);
+      assert.equal(id.body.chain_id, 421614);
+      const time = await api(ctx.app, "GET", "/v1/hw/time");
+      assert.ok(Math.abs(time.body.now - Date.now() / 1000) < 5);
+      assert.ok(time.headers["x-electrorex-time"]);
+    });
 
-    if (sql.startsWith("INSERT INTO api_keys")) {
-      const k = {
-        id: crypto.randomUUID(),
-        user_id: params[0],
-        server_id: params[1],
-        name: params[2],
-        key_prefix: params[3],
-        key_hash: params[4],
-        revoked_at: null,
-        created_at: new Date().toISOString(),
-      };
-      this.apiKeys.push(k);
-      return { rows: [k] as T[], rowCount: 1 };
-    }
-    if (sql.includes("FROM api_keys WHERE server_id = $1")) {
-      const rows = this.apiKeys.filter((k) => k.server_id === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.includes("FROM webhooks WHERE server_id = $1 AND is_active = true")) {
-      const rows = this.webhooks.filter((w) => w.server_id === params[0] && w.is_active);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.includes("FROM webhooks WHERE server_id = $1")) {
-      const rows = this.webhooks.filter((w) => w.server_id === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.includes("FROM webhook_logs WHERE server_id = $1")) {
-      const rows = this.webhookLogs.filter((l) => l.server_id === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
+    it("signs queued events off-chain when no registry/relayer is configured", async () => {
+      await ctx.worker.drain();
+      const events = await api(ctx.app, "GET", `/v1/servers/${setup.server.slug}/events`, { token });
+      const evt = events.body.events.find((e: { event_id: string }) => e.event_id === "evt_001");
+      assert.equal(evt.status, "OFFCHAIN_SIGNED");
+      assert.equal(evt.value, "5.00");
+      assert.equal(evt.kind, "CASH_SALE");
+      const { rows } = await ctx.db.query<{ signature: string }>("SELECT signature FROM events WHERE event_id = 'evt_001'");
+      assert.match(rows[0]!.signature, /^0x[0-9a-f]{130}$/);
+    });
 
-    if (sql.startsWith("SELECT event_id, route, chain, device_wallet, tx_hash, explorer_url, status FROM events WHERE route = $1 AND event_id = $2")) {
-      const rows = this.events.filter((e) => e.route === params[0] && e.event_id === params[1]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-    if (sql.startsWith("SELECT COUNT(*)::text AS cnt FROM events WHERE device_id = $1")) {
-      const cnt = this.events.filter((e) => e.device_id === params[0]).length;
-      return { rows: [{ cnt: String(cnt) }] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("INSERT INTO events")) {
-      const dup = this.events.find((e) => e.route === params[4] && e.event_id === params[3]);
-      if (dup) return { rows: [] as T[], rowCount: 0 };
-      const ev = {
-        id: crypto.randomUUID(),
-        user_id: params[0],
-        server_id: params[1],
-        device_id: params[2],
-        event_id: params[3],
-        route: params[4],
-        server_slug: params[5],
-        device_slug: params[6],
-        device_wallet: params[7],
-        chain: params[8],
-        action: params[9],
-        event_type: params[10],
-        sku: params[11],
-        amount: params[12],
-        amount_text: params[13],
-        currency: params[14],
-        contract_target: params[15],
-        function_name: params[16],
-        eip712_signature: params[17],
-        payload_hash: params[18],
-        nonce: params[19],
-        payload: JSON.parse(String(params[20])),
-        status: "QUEUED",
-        tx_hash: null,
-        explorer_url: null,
-        attempts: 0,
-        error_message: null,
-        created_at: new Date().toISOString(),
-        confirmed_at: null,
-      };
-      this.events.push(ev);
-      return { rows: [{ id: ev.id }] as T[], rowCount: 1 };
-    }
-    if (sql.includes("FROM events e JOIN devices d ON d.id = e.device_id WHERE e.id = $1")) {
-      const ev = this.events.find((e) => e.id === params[0]);
-      if (!ev) return { rows: [] as T[], rowCount: 0 };
-      const d = this.devices.find((x) => x.id === ev.device_id)!;
-      return {
-        rows: [
-          {
-            ...ev,
-            signing_mode: d.signing_mode,
-            encrypted_secret_key: d.encrypted_secret_key,
-            owner_address: d.owner_address,
-            onchain_registered: d.onchain_registered,
-          },
-        ] as T[],
-        rowCount: 1,
-      };
-    }
-    if (sql.startsWith("SELECT e.id FROM events e WHERE e.status = 'QUEUED'")) {
-      const queued = this.events.filter((e) => {
-        if (e.status !== "QUEUED") return false;
-        const hasEarlier = this.events.some(
-          (prev) =>
-            prev.device_id === e.device_id &&
-            prev.status === "QUEUED" &&
-            Number(prev.nonce) < Number(e.nonce)
-        );
-        return !hasEarlier;
+    it("enforces the Kill Switch and the daily limit", async () => {
+      const devId = setup.device.id;
+      assert.equal((await api(ctx.app, "POST", `/v1/devices/${devId}/kill`, { token, body: { isActive: false } })).body.isActive, false);
+      assert.equal((await hw(ctx.app, "POST", "/v1/hw/events", route(), setup.deviceSecret, { value: "1" })).status, 403);
+      await api(ctx.app, "POST", `/v1/devices/${devId}/kill`, { token, body: { isActive: true } });
+
+      await api(ctx.app, "POST", `/v1/devices/${devId}/policy`, { token, body: { dailyLimitEnabled: true, maxDailyTx: 2 } });
+      assert.equal((await hw(ctx.app, "POST", "/v1/hw/events", route(), setup.deviceSecret, { value: "1" })).status, 429);
+      await api(ctx.app, "POST", `/v1/devices/${devId}/policy`, { token, body: { maxDailyTx: 1000 } });
+    });
+  });
+
+  describe("test events", () => {
+    it("records one for the owner without making the device look online", async () => {
+      const lab = await createServerWithDevice(ctx.app, token, { server: "Test Lab" });
+      const url = `/v1/devices/${lab.device.id}/test-event`;
+      const before = (await api(ctx.app, "GET", "/v1/overview", { token })).body.counts;
+
+      const sent = await api(ctx.app, "POST", url, { token });
+      assert.equal(sent.status, 202, JSON.stringify(sent.body));
+      assert.equal(sent.body.status, "QUEUED");
+      await ctx.worker.drain();
+
+      const view = await api(ctx.app, "GET", `/v1/devices/${lab.device.id}`, { token });
+      assert.equal(view.body.device.is_online, false);
+      assert.equal(view.body.device.last_seen_at, null);
+      assert.equal(view.body.events[0].subject, "test-event");
+      assert.deepEqual(view.body.events[0].data, { test: true, source: "dashboard" });
+
+      // Signed off-chain is not "confirmed on Arbitrum".
+      const counts = (await api(ctx.app, "GET", "/v1/overview", { token })).body.counts;
+      assert.equal(counts.eventsConfirmed, 0);
+      assert.ok(counts.eventsSigned > before.eventsSigned);
+    });
+
+    it("is refused to API keys, other users, paused devices and devices that sign themselves", async () => {
+      const lab = await createServerWithDevice(ctx.app, token, { server: "Refused Lab" });
+      const url = `/v1/devices/${lab.device.id}/test-event`;
+      const key = await api(ctx.app, "POST", `/v1/servers/${lab.server.slug}/api-keys`, { token, body: { name: "erp" } });
+      assert.equal((await api(ctx.app, "POST", url, { token: key.body.apiKey })).status, 403);
+      assert.equal((await api(ctx.app, "POST", url, { token: await registerUser(ctx.app, "eve") })).status, 404);
+      await api(ctx.app, "POST", `/v1/devices/${lab.device.id}/kill`, { token, body: { isActive: false } });
+      assert.equal((await api(ctx.app, "POST", url, { token })).status, 403);
+
+      const edge = await api(ctx.app, "POST", `/v1/servers/${lab.server.slug}/devices`, {
+        token,
+        body: { name: "edge", signingMode: "EDGE_ECDSA", deviceWallet: privateKeyToAccount(generatePrivateKey()).address },
       });
-      return { rows: queued.slice(0, 1).map((e) => ({ id: e.id })) as T[], rowCount: queued.length };
-    }
-    if (sql.startsWith("UPDATE events SET status = $1, tx_hash = $2")) {
-      const ev = this.events.find((e) => e.id === params[4]);
-      if (ev) {
-        ev.status = params[0];
-        ev.tx_hash = params[1];
-        ev.explorer_url = params[2];
-        ev.eip712_signature = params[3];
-        ev.confirmed_at = new Date().toISOString();
-      }
-      return { rows: [] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("UPDATE events SET status = 'FAILED'")) {
-      const ev = this.events.find((e) => e.id === params[1]);
-      if (ev) {
-        ev.status = "FAILED";
-        ev.error_message = params[0];
-      }
-      return { rows: [] as T[], rowCount: 1 };
-    }
-    if (sql.includes("FROM events WHERE")) {
-      let list = [...this.events];
-      if (sql.includes("server_id = $1")) list = list.filter((e) => e.server_id === params[0]);
-      else if (sql.includes("device_id = $1")) list = list.filter((e) => e.device_id === params[0]);
-      else if (sql.includes("user_id = $1")) list = list.filter((e) => e.user_id === params[0]);
-      return { rows: list.reverse() as T[], rowCount: list.length };
-    }
-
-    if (sql.startsWith("INSERT INTO pending_commands")) {
-      const cmd = {
-        id: params[0],
-        user_id: params[1],
-        server_id: params[2],
-        device_id: params[3],
-        route: params[4],
-        action: params[5],
-        sku: params[6],
-        slot: params[7],
-        paid_amount: params[8],
-        currency: params[9],
-        tx_hash: params[10],
-        metadata: JSON.parse(String(params[11])),
-        status: "PENDING",
-        expires_at: params[12],
-        created_at: new Date().toISOString(),
-      };
-      this.commands.push(cmd);
-      return { rows: [cmd] as T[], rowCount: 1 };
-    }
-    if (sql.startsWith("UPDATE pending_commands SET status = 'EXPIRED'")) {
-      return { rows: [] as T[], rowCount: 0 };
-    }
-    if (sql.includes("FROM pending_commands WHERE route = $1 AND status = 'PENDING'")) {
-      const rows = this.commands.filter((c) => c.route === params[0] && c.status === "PENDING");
-      return { rows: rows.slice(0, 1) as T[], rowCount: rows.length };
-    }
-    if (sql.startsWith("UPDATE pending_commands SET status = $1, ack_payload = $2")) {
-      const cmd = this.commands.find((c) => c.id === params[2] && c.route === params[3]);
-      if (cmd) {
-        cmd.status = params[0];
-        cmd.ack_payload = JSON.parse(String(params[1]));
-      }
-      return { rows: [] as T[], rowCount: 1 };
-    }
-    if (sql.includes("FROM pending_commands WHERE device_id = $1")) {
-      const rows = this.commands.filter((c) => c.device_id === params[0]);
-      return { rows: rows as T[], rowCount: rows.length };
-    }
-
-    return { rows: [] as T[], rowCount: 0 };
-  }
-}
-
-describe("Electrorex Gateway v2 (Arbitrum Modular API)", () => {
-  it("isolates multi-tenant servers, generates $0 EVM wallets, enforces idempotency, EDGE_ECDSA, contracts & CMD/ACK", async () => {
-    const db = new InMemoryDb();
-    const adapter = new ArbitrumAdapter();
-    const { app, worker } = await buildGatewayApp({ db, chain: adapter });
-
-    // 1. Health reports Arbitrum networks
-    const healthRes = await app.inject({ method: "GET", url: "/health" });
-    assert.equal(healthRes.statusCode, 200);
-    const health = healthRes.json();
-    assert.equal(health.defaultChain, "arbitrum-sepolia");
-    assert.equal(health.chains["arbitrum-one"].chainId, 42161);
-
-    // 2. Register company user
-    const regRes = await app.inject({
-      method: "POST",
-      url: "/v1/auth/register",
-      payload: { username: "electrolab", password: "secret-password" },
+      assert.equal((await api(ctx.app, "POST", `/v1/devices/${edge.body.device.id}/test-event`, { token })).status, 400);
     });
-    assert.equal(regRes.statusCode, 201);
-    const { token: jwt } = regRes.json();
+  });
 
-    // 3. Create 2 isolated Servers (Client A on arbitrum-sepolia, Client B on arbitrum-one)
-    const srvARes = await app.inject({
-      method: "POST",
-      url: "/v1/servers",
-      headers: { authorization: `Bearer ${jwt}` },
-      payload: { name: "Maquinas Norte", chain: "arbitrum-sepolia" },
-    });
-    assert.equal(srvARes.statusCode, 201);
-    const srvA = srvARes.json();
-    assert.equal(srvA.server.chain, "arbitrum-sepolia");
+  describe("edge devices (Level 2)", () => {
+    it("accepts only events signed by the device key, with increasing nonces", async () => {
+      const key = privateKeyToAccount(generatePrivateKey());
+      const edge = await createServerWithDevice(ctx.app, token, {
+        server: "Edge Lab",
+        device: "sensor",
+        body: { signingMode: "EDGE_ECDSA", deviceWallet: key.address },
+      });
+      assert.equal(edge.device.signing_mode, "EDGE_ECDSA");
 
-    const srvBRes = await app.inject({
-      method: "POST",
-      url: "/v1/servers",
-      headers: { authorization: `Bearer ${jwt}` },
-      payload: { name: "Planta Energia", chain: "arbitrum-one" },
-    });
-    assert.equal(srvBRes.statusCode, 201);
-    const srvB = srvBRes.json();
-    assert.equal(srvB.server.chain, "arbitrum-one");
-
-    // 4. Scoped API Key on Server A cannot access Server B
-    const keyRes = await app.inject({
-      method: "POST",
-      url: `/v1/servers/${srvA.server.slug}/api-keys`,
-      headers: { authorization: `Bearer ${jwt}` },
-      payload: { name: "ERP Norte" },
-    });
-    assert.equal(keyRes.statusCode, 201);
-    const apiKeyA = keyRes.json().apiKey;
-
-    const forbiddenB = await app.inject({
-      method: "GET",
-      url: `/v1/servers/${srvB.server.slug}/events`,
-      headers: { authorization: `Bearer ${apiKeyA}` },
-    });
-    assert.equal(forbiddenB.statusCode, 403);
-
-    // 5. Create SP1 (CUSTODIAL_HMAC for ESP8266) at $0 gas
-    const sp1Res = await app.inject({
-      method: "POST",
-      url: `/v1/servers/${srvA.server.slug}/devices`,
-      headers: { authorization: `Bearer ${jwt}` },
-      payload: { name: "Expendedora 1", chipType: "ESP8266" },
-    });
-    assert.equal(sp1Res.statusCode, 201);
-    const sp1 = sp1Res.json();
-    assert.match(sp1.device.device_wallet, /^0x[a-fA-F0-9]{40}$/);
-    assert.equal(sp1.gasSpent, "0 ETH");
-
-    // 6. Hardware ingests event using shared Server Key -> returns 202 QUEUED immediately
-    const hwRes = await app.inject({
-      method: "POST",
-      url: "/v1/hw/events",
-      headers: { "x-electrorex-secret": srvA.serverKey },
-      payload: {
-        route: sp1.device.route,
-        event_id: "coin_001",
-        kind: "CASH_SALE",
-        subject: "slot-1",
-        value: "5.00",
-        unit: "BOB",
-        data: { pulses: 5 },
-      },
-    });
-    assert.equal(hwRes.statusCode, 202);
-    assert.equal(hwRes.json().status, "QUEUED");
-
-    // Worker signs EIP-712 cleanly (OFFCHAIN_SIGNED when RPC/contract env not configured)
-    await worker.drainOnce();
-
-    // Idempotent retry returns cached processed state
-    const retryRes = await app.inject({
-      method: "POST",
-      url: "/v1/hw/events",
-      headers: { "x-electrorex-secret": srvA.serverKey },
-      payload: {
-        route: sp1.device.route,
-        event_id: "coin_001",
-        kind: "CASH_SALE",
-        subject: "slot-1",
-        value: "5.00",
-        unit: "BOB",
-      },
-    });
-    assert.equal(retryRes.statusCode, 200);
-    assert.equal(retryRes.json().cached, true);
-    assert.equal(retryRes.json().status, "OFFCHAIN_SIGNED");
-
-    // 7. Create SP2 in EDGE_ECDSA mode (ESP32 signs directly with its own secp256k1 key)
-    const edgeAccount = privateKeyToAccount(generatePrivateKey());
-    const sp2Res = await app.inject({
-      method: "POST",
-      url: `/v1/servers/${srvB.server.slug}/devices`,
-      headers: { authorization: `Bearer ${jwt}` },
-      payload: {
-        name: "Medidor Solar",
-        chipType: "ESP32",
-        signingMode: "EDGE_ECDSA",
-        deviceWallet: edgeAccount.address,
-      },
-    });
-    assert.equal(sp2Res.statusCode, 201);
-    const sp2 = sp2Res.json();
-
-    const edgePayload = { kwh: 12.5 };
-    const fullCanonical = {
-      sp: sp2.device.slug,
-      action: "RECORD_DATA",
-      subject: "solar-meter",
-      amount: "12.50",
-      unit: "kWh",
-      contractTarget: null,
-      functionName: null,
-      args: null,
-      data: edgePayload,
-    };
-    const payloadHash = keccak256(toHex(JSON.stringify(fullCanonical)));
-    const deadline = Math.floor(Date.now() / 1000) + 600;
-    const edgeSig = await edgeAccount.signTypedData({
-      domain: adapter.getEip712Domain("arbitrum-one"),
-      types: REGISTRY_EIP712_TYPES,
-      primaryType: "RecordEvent",
-      message: {
-        routeHash: keccak256(toHex(sp2.device.route)),
-        kind: 1,
-        subjectHash: keccak256(toHex("solar-meter")),
-        numericValue: 1250n,
-        unit: "kWh",
-        payloadHash,
-        nonce: 1n,
-        deadline: BigInt(deadline),
-      },
-    });
-
-    const edgeRes = await app.inject({
-      method: "POST",
-      url: "/v1/hw/events",
-      headers: { "x-electrorex-secret": sp2.deviceSecret },
-      payload: {
-        route: sp2.device.route,
-        event_id: "solar_001",
-        subject: "solar-meter",
-        value: "12.50",
-        unit: "kWh",
-        data: edgePayload,
-        nonce: 1,
-        deadline,
-        signature: edgeSig,
-        sync: true,
-      },
-    });
-    assert.equal(edgeRes.statusCode, 200);
-    assert.equal(edgeRes.json().status, "OFFCHAIN_SIGNED");
-
-    // 8. Register client Arbitrum contract & verify whitelist for CALL_CONTRACT
-    const targetAddr = "0x1111111111111111111111111111111111111111";
-    const regContract = await app.inject({
-      method: "POST",
-      url: `/v1/servers/${srvA.server.slug}/contracts`,
-      headers: { authorization: `Bearer ${jwt}` },
-      payload: {
-        name: "Inventario Maquinas",
-        contractAddress: targetAddr,
-        allowedFunctions: ["recordSale"],
-        abi: [
-          {
-            type: "function",
-            name: "recordSale",
-            inputs: [{ name: "sku", type: "string" }],
-            outputs: [],
-            stateMutability: "nonpayable",
+      const dataJson = '{"sensor":"ds18b20"}';
+      const deadline = Math.floor(Date.now() / 1000) + 3600;
+      const sign = (signer: typeof key, nonce: number) =>
+        signer.signTypedData({
+          domain: registryDomain(421614, "0x0000000000000000000000000000000000000000"),
+          types: REGISTRY_TYPES,
+          primaryType: "RecordEvent",
+          message: {
+            deviceId: edge.device.device_id as Hex,
+            kind: 1,
+            subjectHash: keccak256(toHex("temperature")),
+            value: -325n,
+            decimals: 2,
+            unit: "C",
+            payloadHash: keccak256(toHex(dataJson)),
+            nonce: BigInt(nonce),
+            deadline: BigInt(deadline),
           },
-        ],
-      },
-    });
-    assert.equal(regContract.statusCode, 201);
+        });
+      const body = async (signer: typeof key, nonce: number, compact = false) => {
+        const sig = await sign(signer, nonce);
+        return { subject: "temperature", value: "-3.25", unit: "C", data_json: dataJson, nonce, deadline, signature: compact ? sig.slice(0, 130) : sig };
+      };
 
-    const badIntent = await app.inject({
-      method: "POST",
-      url: "/v1/hw/intents",
-      headers: { "x-electrorex-secret": srvA.serverKey },
-      payload: {
-        route: sp1.device.route,
-        event_id: "int_bad",
-        contract_target: targetAddr,
-        function_name: "unauthorizedDrain",
-        args: ["slot-1"],
-      },
+      const ok = await hw(ctx.app, "POST", "/v1/hw/events", edge.device.route, edge.deviceSecret, await body(key, 1, true));
+      assert.equal(ok.status, 202, JSON.stringify(ok.body));
+      const replay = await hw(ctx.app, "POST", "/v1/hw/events", edge.device.route, edge.deviceSecret, await body(key, 1));
+      assert.equal(replay.status, 400);
+      const forged = await hw(ctx.app, "POST", "/v1/hw/events", edge.device.route, edge.deviceSecret, await body(privateKeyToAccount(generatePrivateKey()), 2));
+      assert.equal(forged.status, 400);
+      const missing = await hw(ctx.app, "POST", "/v1/hw/events", edge.device.route, edge.deviceSecret, { value: "1" });
+      assert.equal(missing.status, 400);
     });
-    assert.equal(badIntent.statusCode, 400);
+  });
 
-    const goodIntent = await app.inject({
-      method: "POST",
-      url: "/v1/hw/intents",
-      headers: { "x-electrorex-secret": srvA.serverKey },
-      payload: {
-        route: sp1.device.route,
-        event_id: "int_ok",
-        contract_target: targetAddr,
-        function_name: "recordSale",
-        args: ["slot-1"],
-        sync: true,
-      },
-    });
-    assert.equal(goodIntent.statusCode, 200);
-    assert.equal(goodIntent.json().status, "OFFCHAIN_SIGNED");
+  describe("commands", () => {
+    it("delivers commands by polling and records the ACK once", async () => {
+      const route = setup.device.route as string;
+      const created = await api(ctx.app, "POST", `/v1/devices/${setup.device.id}/commands`, {
+        token,
+        body: { action: "DISPENSE", params: { slot: 1 }, ttlSeconds: 60 },
+      });
+      assert.equal(created.status, 201);
+      const poll = await hw(ctx.app, "GET", "/v1/hw/commands/poll", route, setup.deviceSecret);
+      assert.equal(poll.body.t, "CMD");
+      assert.equal(poll.body.action, "DISPENSE");
+      assert.deepEqual(poll.body.params, { slot: 1 });
 
-    // 9. Bidirectional CMD -> POLL -> ACK
-    const cmdRes = await app.inject({
-      method: "POST",
-      url: `/v1/devices/${sp1.device.id}/commands`,
-      headers: { authorization: `Bearer ${apiKeyA}` },
-      payload: { action: "DISPENSE", sku: "bebida-1", slot: 2, ttlSeconds: 120 },
+      const ack = await hw(ctx.app, "POST", "/v1/hw/ack", route, setup.deviceSecret, { id: poll.body.id, status: "OK", data: { dispensed: true } });
+      assert.equal(ack.body.status, "ACK_OK");
+      const again = await hw(ctx.app, "POST", "/v1/hw/ack", route, setup.deviceSecret, { id: poll.body.id, status: "FAILED" });
+      assert.equal(again.body.status, "ACK_OK");
+      assert.equal((await hw(ctx.app, "GET", "/v1/hw/commands/poll", route, setup.deviceSecret)).body.t, "NOOP");
     });
-    assert.equal(cmdRes.statusCode, 201);
-    const cmdId = cmdRes.json().command.id;
 
-    const pollRes = await app.inject({
-      method: "GET",
-      url: `/v1/hw/commands/poll?route=${encodeURIComponent(sp1.device.route)}`,
-      headers: { "x-electrorex-secret": srvA.serverKey },
+    it("validates commands", async () => {
+      for (const body of [{ action: "" }, { action: "X", params: [1] }, { action: "X", ttlSeconds: 5 }]) {
+        assert.equal((await api(ctx.app, "POST", `/v1/devices/${setup.device.id}/commands`, { token, body })).status, 400);
+      }
     });
-    assert.equal(pollRes.statusCode, 200);
-    assert.equal(pollRes.json().t, "CMD");
-    assert.equal(pollRes.json().id, cmdId);
+  });
 
-    const ackRes = await app.inject({
-      method: "POST",
-      url: "/v1/hw/ack",
-      headers: { "x-electrorex-secret": srvA.serverKey },
-      payload: { id: cmdId, route: sp1.device.route, status: "OK" },
-    });
-    assert.equal(ackRes.statusCode, 200);
-    assert.equal(ackRes.json().status, "ACK_OK");
+  describe("websocket", () => {
+    it("authenticates with an HMAC challenge and rejects unauthenticated ACKs", async () => {
+      const route = setup.device.route as string;
+      const address = await ctx.app.listen({ port: 0, host: "127.0.0.1" });
+      const ws = new WebSocket(`${address.replace("http", "ws")}/v1/connect`);
+      await new Promise((resolve, reject) => {
+        ws.onopen = resolve;
+        ws.onerror = reject;
+      });
+      const frames: any[] = [];
+      ws.onmessage = (m) => frames.push(JSON.parse(String(m.data)));
+      const next = () =>
+        new Promise<any>((resolve, reject) => {
+          const started = Date.now();
+          const take = () =>
+            frames.length ? resolve(frames.shift()) : Date.now() - started > 3000 ? reject(new Error("no frame")) : setTimeout(take, 5);
+          take();
+        });
 
-    // 10. Kill Switch blocks further events
-    await app.inject({
-      method: "POST",
-      url: `/v1/devices/${sp1.device.id}/kill`,
-      headers: { authorization: `Bearer ${jwt}` },
-      payload: { isActive: false },
-    });
-    const killedRes = await app.inject({
-      method: "POST",
-      url: "/v1/hw/events",
-      headers: { "x-electrorex-secret": srvA.serverKey },
-      payload: { route: sp1.device.route, event_id: "after_kill", subject: "x" },
-    });
-    assert.equal(killedRes.statusCode, 401);
+      ws.send(JSON.stringify({ t: "ACK", id: "cmd_x", status: "OK" }));
+      assert.equal((await next()).t, "ERR");
 
-    await app.close();
+      ws.send(JSON.stringify({ t: "AUTH_HELLO", route, mode: "device" }));
+      const challenge = await next();
+      assert.equal(challenge.t, "AUTH_CHALLENGE");
+      ws.send(JSON.stringify({ t: "AUTH_VERIFY", sig: "00".repeat(32) }));
+      assert.equal((await next()).t, "ERR");
+
+      ws.send(JSON.stringify({ t: "AUTH_HELLO", route, mode: "device" }));
+      const c2 = await next();
+      const sig = crypto.createHmac("sha256", setup.deviceSecret).update(`${c2.challenge}.${route}`).digest("hex");
+      ws.send(JSON.stringify({ t: "AUTH_VERIFY", sig }));
+      const ok = await next();
+      assert.equal(ok.t, "AUTH_OK");
+      assert.equal(ok.device_id, setup.device.device_id);
+
+      ws.send(JSON.stringify({ t: "SIGN_EVENT", event_id: "evt_ws_1", value: "1" }));
+      const result = await next();
+      assert.equal(result.t, "TX_RESULT");
+      assert.equal(result.status, "QUEUED");
+      const final = await next();
+      assert.equal(final.t, "TX_RESULT");
+      assert.equal(final.id, "evt_ws_1");
+      assert.equal(final.status, "OFFCHAIN_SIGNED");
+
+      ws.send(JSON.stringify({ t: "AUTH_HELLO", route, mode: "device" }));
+      assert.equal((await next()).t, "ERR");
+      ws.close();
+    });
   });
 });

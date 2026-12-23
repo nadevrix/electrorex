@@ -1,139 +1,67 @@
-import type { WebSocket } from "ws";
+import type { BoardSocket, LiveBoards } from "./liveBoards.js";
 
-export interface CommandEnvelope {
-  id: string;
-  route: string;
-  action: string;
-  sku: string;
-  slot: number;
-  paidAmount: string;
-  currency: string;
-  txHash: string | null;
-  expiresAt: string;
-  metadata?: Record<string, unknown>;
-}
+/**
+ * In-memory index of authenticated hardware sockets: per device route, and per server
+ * ("<username>/<server>") for bridges that multiplex several devices.
+ */
+export class WsRegistry implements LiveBoards {
+  private readonly byRoute = new Map<string, Set<BoardSocket>>();
+  private readonly byServer = new Map<string, Set<BoardSocket>>();
 
-class WsRegistry {
-  private deviceSockets = new Map<string, Set<WebSocket>>();
-  private serverSockets = new Map<string, Set<WebSocket>>();
-
-  addDeviceSocket(route: string, ws: WebSocket): void {
-    if (!this.deviceSockets.has(route)) {
-      this.deviceSockets.set(route, new Set());
-    }
-    this.deviceSockets.get(route)!.add(ws);
+  private add(map: Map<string, Set<BoardSocket>>, key: string, ws: BoardSocket): void {
+    let set = map.get(key);
+    if (!set) map.set(key, (set = new Set()));
+    set.add(ws);
   }
 
-  addServerSocket(serverRoute: string, ws: WebSocket): void {
-    if (!this.serverSockets.has(serverRoute)) {
-      this.serverSockets.set(serverRoute, new Set());
-    }
-    this.serverSockets.get(serverRoute)!.add(ws);
+  addDevice(route: string, ws: BoardSocket): void {
+    this.add(this.byRoute, route, ws);
   }
 
-  removeSocket(ws: WebSocket): string[] {
-    const affectedRoutes: string[] = [];
-    for (const [route, set] of this.deviceSockets.entries()) {
+  addServer(serverRoute: string, ws: BoardSocket): void {
+    this.add(this.byServer, serverRoute, ws);
+  }
+
+  /** Removes a socket and returns the device routes it was serving. */
+  remove(ws: BoardSocket): string[] {
+    const routes: string[] = [];
+    for (const [route, set] of this.byRoute) {
       if (set.delete(ws)) {
-        affectedRoutes.push(route);
-        if (set.size === 0) this.deviceSockets.delete(route);
+        routes.push(route);
+        if (set.size === 0) this.byRoute.delete(route);
       }
     }
-    for (const [srv, set] of this.serverSockets.entries()) {
-      if (set.delete(ws) && set.size === 0) {
-        this.serverSockets.delete(srv);
-      }
+    for (const [key, set] of this.byServer) {
+      if (set.delete(ws) && set.size === 0) this.byServer.delete(key);
     }
-    return affectedRoutes;
+    return routes;
   }
 
-  isRouteConnected(route: string): boolean {
-    const devSet = this.deviceSockets.get(route);
-    if (devSet && devSet.size > 0) return true;
-    const parts = route.split("/");
-    if (parts.length >= 2) {
-      const srvSet = this.serverSockets.get(`${parts[0]}/${parts[1]}`);
-      if (srvSet && srvSet.size > 0) return true;
-    }
-    return false;
+  private sockets(route: string): BoardSocket[] {
+    const server = route.split("/").slice(0, 2).join("/");
+    return [...(this.byRoute.get(route) ?? []), ...(this.byServer.get(server) ?? [])];
   }
 
-  private broadcastToRoute(route: string, payload: string): number {
+  isConnected(route: string): boolean {
+    return this.sockets(route).some((ws) => ws.isOpen());
+  }
+
+  /** Sends a frame to every socket serving `route`; returns how many received it. */
+  send(route: string, frame: object): number {
+    const payload = JSON.stringify(frame);
     let sent = 0;
-    const devSet = this.deviceSockets.get(route);
-    if (devSet) {
-      for (const ws of devSet) {
-        if (ws.readyState === 1) {
-          ws.send(payload);
-          sent++;
-        }
-      }
-    }
-
-    const parts = route.split("/");
-    if (parts.length >= 2) {
-      const srvSet = this.serverSockets.get(`${parts[0]}/${parts[1]}`);
-      if (srvSet) {
-        for (const ws of srvSet) {
-          if (ws.readyState === 1) {
-            ws.send(payload);
-            sent++;
-          }
-        }
+    for (const ws of this.sockets(route)) {
+      if (ws.isOpen()) {
+        ws.send(payload);
+        sent++;
       }
     }
     return sent;
   }
 
-  pushCommand(route: string, deviceWallet: string, cmd: CommandEnvelope): number {
-    const payload = JSON.stringify({
-      t: "CMD",
-      id: cmd.id,
-      route,
-      action: cmd.action,
-      sku: cmd.sku,
-      slot: cmd.slot,
-      paid_amount: cmd.paidAmount,
-      currency: cmd.currency,
-      tx: cmd.txHash,
-      item: {
-        sku: cmd.sku,
-        slot: cmd.slot,
-        qty: 1,
-        paid_amount: cmd.paidAmount,
-        currency: cmd.currency,
-      },
-      chain: {
-        tx: cmd.txHash,
-        device_wallet: deviceWallet,
-      },
-      metadata: cmd.metadata ?? {},
-      expires_at: Math.floor(new Date(cmd.expiresAt).getTime() / 1000),
-    });
-    return this.broadcastToRoute(route, payload);
-  }
-
-  pushTxResult(
-    route: string,
-    result: {
-      eventId: string;
-      status: string;
-      txHash: string | null;
-      deviceWallet: string;
-      explorerUrl: string | null;
+  closeAll(): void {
+    for (const set of [...this.byRoute.values(), ...this.byServer.values()]) {
+      for (const ws of set) ws.close(1001, "Server shutting down");
     }
-  ): number {
-    const payload = JSON.stringify({
-      t: "TX_RESULT",
-      id: result.eventId,
-      route,
-      status: result.status,
-      tx: result.txHash,
-      device_wallet: result.deviceWallet,
-      explorer_url: result.explorerUrl,
-    });
-    return this.broadcastToRoute(route, payload);
   }
 }
-
-export const wsRegistry = new WsRegistry();
