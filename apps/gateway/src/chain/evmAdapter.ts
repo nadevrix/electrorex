@@ -46,6 +46,8 @@ import type {
 
 const SECP256K1_N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 const SIGNATURE_TTL_SECONDS = 3600n;
+/** Where ElectrorexDeviceAccount keeps its nonce (ERC-7201, "electrorex.device-account"). */
+const ACCOUNT_NONCE_SLOT = "0x8bb490f3ee6f69488dbe54925b747360dcefe3ddace9938aca2d53820720ce00";
 const RECEIPT_TIMEOUT_MS = 90_000;
 const NONCE_MEMORY_MS = 10_000;
 const NODES_AGREE_MS = 10_000;
@@ -193,9 +195,9 @@ export class EvmAdapter implements ChainAdapter {
       chain,
       name: net.name,
       chainId: net.chainId,
+      isTestnet: net.isTestnet,
       explorerBaseUrl: net.explorerBaseUrl,
       registryAddress: net.registryAddress,
-      isTestnet: net.isTestnet,
       registryExplorerUrl: net.registryAddress ? this.explorerAddressUrl(chain, net.registryAddress) : null,
       accountImplAddress: net.accountImplAddress,
       liveEnabled: this.isLive(chain),
@@ -546,6 +548,10 @@ export class EvmAdapter implements ChainAdapter {
 
   private async submitStep(job: ChainJob, onchain: OnchainDevice | null, record: (tx: SignedTx) => Promise<void>): Promise<"sent" | "prepared"> {
     const registered = onchain?.registered ?? false;
+    if (registered && !isAddressEqual(onchain!.signer, job.deviceWallet)) {
+      await this.pointToWallet(job, onchain!);
+      return "prepared";
+    }
 
     if (job.action === "RECORD_DATA") {
       const signature = await this.deviceSignature(job);
@@ -598,8 +604,11 @@ export class EvmAdapter implements ChainAdapter {
     const [code = "0x", known] = await Promise.all([client.getCode({ address: deviceWallet }), readNonce().catch(() => null)]);
     // EIP-7702 delegation designator: 0xef0100 ‖ implementation address.
     const delegated = code.toLowerCase() === `0xef0100${impl.slice(2)}`.toLowerCase();
-    if (!delegated) return { delegated: false, nonce: 0n };
-    return { delegated: true, nonce: known ?? (await readNonce()) };
+    if (delegated) return { delegated: true, nonce: known ?? (await readNonce()) };
+    // The count lives in the wallet itself and outlasts the code it points to: a wallet that pointed to
+    // an earlier account goes on from where it was. One that never acted has nothing there.
+    const stored = await client.getStorageAt({ address: deviceWallet, slot: ACCOUNT_NONCE_SLOT });
+    return { delegated: false, nonce: BigInt(stored ?? "0x0") };
   }
 
   private async authorization(job: ChainJob): Promise<SignedAuthorization> {
@@ -636,6 +645,26 @@ export class EvmAdapter implements ChainAdapter {
     if (isOpen || (await read("isAllowedTarget", [job.deviceId, target]))) return false;
     await this.setAllowedTarget(job, target, true, policyNonce + 1n);
     return true;
+  }
+
+  /**
+   * The registry still names the wallet of an earlier board with this route: one that was deleted, or one
+   * of another database. The platform owns it on-chain, so it names the wallet of the board that exists now.
+   */
+  private async pointToWallet(job: ChainJob, onchain: OnchainDevice): Promise<void> {
+    const { owner } = this.requireKeys();
+    if (job.signingMode === "EDGE_ECDSA" || !isAddressEqual(owner.address, onchain.owner)) {
+      throw new PermanentChainError("The device signer was rotated on-chain; update the device wallet.");
+    }
+    const policyNonce = onchain.policyNonce + 1n;
+    const deadline = this.ownerDeadline();
+    const sig = await owner.signTypedData({
+      domain: this.domain(job.chain),
+      types: REGISTRY_TYPES,
+      primaryType: "SetPolicy",
+      message: { deviceId: job.deviceId, active: onchain.active, signer: job.deviceWallet, policyNonce, deadline },
+    });
+    await this.sendAndConfirm(job.chain, "setPolicyWithSig", [job.deviceId, onchain.active, job.deviceWallet, policyNonce, deadline, sig]);
   }
 
   private async setAllowedTarget(job: ChainJob, target: Address, allowed: boolean, policyNonce: bigint): Promise<void> {

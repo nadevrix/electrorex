@@ -189,6 +189,21 @@ async function main() {
   assert((await open()) === false, "moving funds as the owner does not open the wallet");
   ok("restricted on-chain; the owner moved 0.09 ETH out");
 
+  step("A board is deleted and another one takes its name: the new wallet works");
+  const { device: first, deviceSecret: firstSecret } = await client.createDevice(server.slug, { name: "Garden", chipType: "ESP32" });
+  const garden = (secret: string) => new ElectrorexDevice({ baseUrl: GATEWAY, route: first.route, secret });
+  await garden(firstSecret).recordEvent({ eventId: "soil_0001", subject: "soil", value: "41", unit: "%" });
+  assert((await waitForEvent(client, server.slug, "soil_0001")).status === "TX_CONFIRMED", "the first board wrote its reading");
+  await client.deleteDevice(server.slug, first.id);
+  const { device: second, deviceSecret: secondSecret } = await client.createDevice(server.slug, { name: "Garden", chipType: "ESP32" });
+  assert(second.route === first.route && second.device_wallet !== first.device_wallet, "same route, another wallet");
+  await garden(secondSecret).recordEvent({ eventId: "soil_0002", subject: "soil", value: "39", unit: "%" });
+  const rewritten = await waitForEvent(client, server.slug, "soil_0002");
+  assert(rewritten.status === "TX_CONFIRMED", `the new board writes too (got ${rewritten.status}: ${rewritten.error_message})`);
+  const onchain = (await publicClient.readContract({ address: registry.address, abi: registry.abi, functionName: "getDevice", args: [second.device_id] })) as { signer: Address };
+  assert(onchain.signer.toLowerCase() === second.device_wallet.toLowerCase(), "the registry names the new wallet");
+  ok("the registry follows the board that exists now");
+
   console.log("\n✅ End-to-end test passed.");
 }
 

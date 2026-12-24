@@ -264,7 +264,8 @@ export class TxWorker {
 
   private checkOnchainState(ev: QueuedEvent, onchain: OnchainDevice | null): void {
     if (!onchain?.registered) return;
-    if (onchain.signer.toLowerCase() !== ev.device_wallet.toLowerCase()) {
+    // A custodial board whose route was used before is given its wallet on-chain when it is sent (chain.submit).
+    if (ev.signing_mode === "EDGE_ECDSA" && onchain.signer.toLowerCase() !== ev.device_wallet.toLowerCase()) {
       throw new PermanentChainError("The device signer was rotated on-chain; update the device wallet.");
     }
     if (!onchain.active) throw new PermanentChainError("The device is paused on-chain by its owner.");

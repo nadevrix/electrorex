@@ -22,6 +22,13 @@ export const REGISTRY_TYPES = {
     { name: "nonce", type: "uint64" },
     { name: "deadline", type: "uint256" },
   ],
+  SetPolicy: [
+    { name: "deviceId", type: "bytes32" },
+    { name: "active", type: "bool" },
+    { name: "signer", type: "address" },
+    { name: "policyNonce", type: "uint64" },
+    { name: "deadline", type: "uint256" },
+  ],
   SetAllowedTarget: [
     { name: "deviceId", type: "bytes32" },
     { name: "target", type: "address" },
