@@ -1,4 +1,4 @@
-/** The language model behind the assistant. Any service that speaks the chat completions format works. */
+/** The language model behind the assistant: Claude (claude.ts), or any service that speaks the chat completions format. */
 
 export interface ToolCall {
   id: string;
@@ -7,7 +7,7 @@ export interface ToolCall {
 }
 export type ChatMessage =
   | { role: "system" | "user"; content: string }
-  | { role: "assistant"; content: string; tool_calls?: ToolCall[] }
+  | { role: "assistant"; content: string; tool_calls?: ToolCall[]; raw?: unknown }
   | { role: "tool"; tool_call_id: string; content: string };
 
 export interface ChatRequest {
@@ -19,6 +19,8 @@ export interface ChatRequest {
 export interface ChatAnswer {
   content: string;
   toolCalls: ToolCall[];
+  /** The answer as the model gave it, for the ones that want it back untouched in the next turn. */
+  raw?: unknown;
 }
 export type Ai = (request: ChatRequest) => Promise<ChatAnswer>;
 

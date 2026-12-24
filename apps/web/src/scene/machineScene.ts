@@ -270,14 +270,25 @@ export async function createMachineScene(host: HTMLElement, view: MachineView): 
   let time = 0, frameId = 0, visible = true, alive = true;
   const labels = () => {
     const w = host.clientWidth, h = host.clientHeight, v = new THREE.Vector3();
-    host.querySelectorAll<HTMLElement>("[data-place]").forEach((el) => {
+    const all = [...host.querySelectorAll<HTMLElement>("[data-place]")].flatMap((el) => {
       const thing = things.get(el.dataset.place as Place);
-      if (!thing) return void (el.style.display = "none");
+      if (!thing) return (el.style.display = "none"), [];
       v.copy(thing.group.parent!.position).setY(thing.top + 0.55).project(camera);
-      const half = el.offsetWidth / 2 + 4;
-      const x = Math.min(w - half, Math.max(half, ((v.x + 1) / 2) * w)), y = Math.max(el.offsetHeight + 4, ((1 - v.y) / 2) * h);
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
-      el.style.opacity = "1";
+      const half = el.offsetWidth / 2 + 4, tall = el.offsetHeight + 4;
+      return [{ el, half, tall, x: Math.min(w - half, Math.max(half, ((v.x + 1) / 2) * w)), y: Math.max(tall, ((1 - v.y) / 2) * h) }];
+    });
+    // Two names never share a place: the one behind goes up, or under the other when there is no room above.
+    all.sort((a, b) => b.y - a.y);
+    all.forEach((l, i) => {
+      const placed = all.slice(0, i);
+      const under = () => placed.find((o) => Math.abs(o.x - l.x) < o.half + l.half && l.y > o.y - o.tall && l.y - l.tall < o.y);
+      let up = true;
+      for (let tries = 0, o = under(); o && tries < all.length * 2; tries++, o = under()) {
+        if (up && o.y - o.tall < l.tall) up = false;
+        l.y = up ? o.y - o.tall : o.y + l.tall;
+      }
+      l.el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`;
+      l.el.style.opacity = "1";
     });
   };
   const advance = (thing: Placed, dt: number) => {

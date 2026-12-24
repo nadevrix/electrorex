@@ -7,14 +7,13 @@
 | Contratos | Solidity 0.8.28, Hardhat 3, viem | Lo estándar en Arbitrum |
 | Backend | TypeScript y viem. En Cloudflare, un Durable Object; en tu computadora, Node.js con Fastify | Las rutas y las reglas son las mismas en los dos. Solo cambia quién recibe el pedido |
 | Panel | Next.js 15, Tailwind CSS 4, three.js | Son archivos fijos, sin servidor propio. La escena 3D se descarga solo cuando hace falta |
-| Asistente | `deepseek-v4.1-flash` en Adaption | Es un modelo abierto y contesta en 1 a 4 segundos. Acepta 25 preguntas por minuto; las demás esperan en fila. Se cambia con `AI_URL`, `AI_MODEL` y `AI_KEY` |
+| Asistente | Claude Haiku 5.5, con la librería oficial de Anthropic | Contesta en 1 a 6 segundos y es el Claude más barato. Si está ocupado, las preguntas esperan en fila. Se activa con `ANTHROPIC_API_KEY`; también acepta otro modelo con `AI_URL`, `AI_MODEL` y `AI_KEY` |
 | Datos | PostgreSQL (Neon). En desarrollo, PGlite | PGlite no necesita instalar nada |
 | Placas | C++, Python, TypeScript | Hablan solo con el gateway, nunca con la blockchain |
 
 ## 2. Publicación
 
 - **Cloudflare** para todo: la web en Pages (`electrorex.pages.dev`) y el gateway en un Worker con un Durable Object, que mantiene abiertas las conexiones de las placas. **Neon** para la base de datos.
-- **El puente de Rex** (`apps/ai-bridge`) es una función de Neon, `rexbridge`. Existe porque Adaption rechaza lo que sale de Cloudflare. No guarda la key: solo deja pasar la que coincide con `KEY_SHA256`, así que al cambiar de key hay que cambiar también esa huella. `AI_URL` es la dirección del puente.
 - **No se duerme.** Cuando no pasa nada, el gateway descansa sin cortar las conexiones ni gastar base de datos, y despierta con el primer pedido.
 - **Todo lo importante vive en la base.** El gateway puede apagarse en cualquier momento: al volver, sigue los pagos desde lo que quedó anotado.
 - **Un pago se firma y se anota antes de enviarlo.** Si el servidor se corta en el medio, se vuelve a enviar la misma transacción firmada, así que nunca se paga dos veces.

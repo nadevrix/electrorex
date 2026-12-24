@@ -18,6 +18,7 @@
     "test:rest": "node --import tsx scripts/edge-rest.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0",
     "@electric-sql/pglite": "^0.6.2",
     "@fastify/cors": "^11.0.0",
     "@fastify/rate-limit": "^11.3.0",

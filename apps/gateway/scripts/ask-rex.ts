@@ -1,11 +1,12 @@
 /**
  * Asks the real model a set of things people would write, and checks what it prepares.
- * AI_URL, AI_MODEL and AI_KEY choose the model. `ONLY=3,5` runs some of them. Each one spends real quota.
+ * ANTHROPIC_API_KEY, or AI_URL, AI_MODEL and AI_KEY, choose the model. `ONLY=3,5` runs some of them. Each one spends real quota.
  */
 import "../test/env.js";
 import { answer, type AssistantMessage, type Proposal } from "../src/assistant/assistant.js";
 import { languageOf } from "../src/assistant/language.js";
-import { httpAi, inLine, type Ai } from "../src/assistant/model.js";
+import { chosenModel } from "../src/assistant/chosen.js";
+import type { Ai } from "../src/assistant/model.js";
 import { config } from "../src/config/env.js";
 import { createTestDb } from "../test/helpers.js";
 
@@ -45,7 +46,7 @@ const CASES: Case[] = [
   { say: "que solo pueda usar contratos aprobados y máximo 20 pagos al día", open: "Kiosko", ok: (p) => p?.type === "limits" && p.walletAccess === "LINKED_ONLY" && p.maxDailyTx === 20 },
 ];
 
-if (!config.ai) throw new Error("Set AI_URL, AI_MODEL and AI_KEY");
+
 const db = await createTestDb();
 const { rows: [user] } = await db.query<{ id: string }>("INSERT INTO users (username, password_hash) VALUES ('ask','x') RETURNING id");
 const { rows: [server] } = await db.query<{ id: string }>("INSERT INTO servers (user_id, slug, name, chain, chain_id, server_key_hash, encrypted_server_key) VALUES ($1,'mi-tienda','Mi tienda','arbitrum-sepolia',421614,'k','k') RETURNING id", [user!.id]);
@@ -66,15 +67,18 @@ await db.query(
 );
 
 let asked = 0;
-let [read, written] = [0, 0];
+let [read, cached, written] = [0, 0, 0];
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (...args) => {
   const res = await realFetch(...args);
-  const { usage } = (await res.clone().json().catch(() => ({}))) as { usage?: { prompt_tokens: number; completion_tokens: number } };
-  if (usage) [read, written] = [read + usage.prompt_tokens, written + usage.completion_tokens];
+  const { usage } = (await res.clone().json().catch(() => ({}))) as { usage?: Record<string, number> };
+  read += (usage?.prompt_tokens ?? usage?.input_tokens ?? 0) + (usage?.cache_creation_input_tokens ?? 0);
+  cached += usage?.cache_read_input_tokens ?? 0;
+  written += usage?.completion_tokens ?? usage?.output_tokens ?? 0;
   return res;
 };
-const model = inLine(httpAi(config.ai));
+const model = chosenModel();
+if (!model) throw new Error("Set ANTHROPIC_API_KEY, or AI_URL, AI_MODEL and AI_KEY");
 const ai: Ai = (r) => (asked++, model(r));
 const only = process.env.ONLY?.split(",").map(Number);
 const said: AssistantMessage[][] = [];
@@ -96,5 +100,5 @@ for (const [i, c] of CASES.entries()) {
   }
 }
 await db.close();
-console.log(`${bad ? `${bad} wrong` : "All good"}. ${asked} questions, ${read} tokens read and ${written} written`);
+console.log(`${bad ? `${bad} wrong` : "All good"}. ${asked} questions, ${read} tokens read, ${cached} read again and ${written} written`);
 process.exitCode = bad ? 1 : 0;

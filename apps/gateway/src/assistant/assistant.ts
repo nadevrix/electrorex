@@ -50,12 +50,37 @@ export async function listBoards(db: DbClient, userId: string): Promise<BoardSum
   return rows;
 }
 
-/** What the model remembers of what it proposed before, in few words; the last machine goes whole, to be able to change it. */
-function recall(m: AssistantMessage, whole: boolean): string {
-  if (!m.proposal) return m.content;
-  const state = m.outcome === "done" ? "the person approved it" : m.outcome === "dismissed" ? "the person said no" : "waiting for the person";
-  const what = m.proposal.type === "machine" ? (whole ? JSON.stringify(m.proposal.machine) : m.proposal.machine.title) : JSON.stringify(m.proposal);
-  return `${m.content}\n[Card shown, ${state}: ${m.proposal.type} ${what}]`;
+/** The call that would make this proposal again. */
+function asCall(p: Proposal): [tool: string, args: object] {
+  const board_name = p.board?.name;
+  switch (p.type) {
+    case "machine":
+      return ["build_machine", { ...(board_name && { board_name }), ...p.machine }];
+    case "limits":
+      return ["set_limits", { board_name, ...(p.dailySpendLimit !== undefined && { daily_eth: p.dailySpendLimit ?? "none" }), daily_actions: p.maxDailyTx, only_approved_contracts: p.walletAccess && p.walletAccess === "LINKED_ONLY" }];
+    case "pause":
+      return ["pause_board", { board_name, paused: p.paused }];
+    case "order":
+      return ["send_order", { board_name, order: p.action }];
+    case "contract":
+      return ["approve_contract", { board_name, name: p.name, address: p.address, functions: p.functions }];
+  }
+}
+
+/**
+ * What the model remembers of a message. A proposal goes back as the call that made it: written as text, the model
+ * copies that text the next time instead of calling the tool, and then there is no card.
+ */
+function recall(m: AssistantMessage, i: number): ChatMessage[] {
+  const content = m.content.slice(0, 4000);
+  if (!m.proposal) return [{ role: m.role, content }];
+  const [name, args] = asCall(m.proposal);
+  const id = `past_${i}`;
+  const state = m.outcome === "done" ? "The person approved it." : m.outcome === "dismissed" ? "The person said no." : "The card is waiting for the person.";
+  return [
+    { role: "assistant", content: "", tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify({ ...args, say: content }) } }] },
+    { role: "tool", tool_call_id: id, content: state },
+  ];
 }
 
 export async function answer(deps: { db: DbClient; ai: Ai; userId: string; history: AssistantMessage[]; message: string; openBoardId?: string }): Promise<{ content: string; proposal: Proposal | null }> {
@@ -69,7 +94,7 @@ export async function answer(deps: { db: DbClient; ai: Ai; userId: string; histo
   const lastMachine = past.map((m) => m.proposal?.type).lastIndexOf("machine");
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt(boards, open, network) },
-    ...past.map((m, i): ChatMessage => ({ role: m.role, content: recall(m, i === lastMachine).slice(0, 4000) })),
+    ...past.flatMap(recall),
   ];
   if (open?.has_machine && lastMachine < 0) {
     const { rows } = await db.query<{ machine: Machine }>("SELECT machine FROM devices WHERE id = $1", [open.id]);
@@ -157,7 +182,7 @@ export async function answer(deps: { db: DbClient; ai: Ai; userId: string; histo
     content = reply.content || content;
     if (!reply.toolCalls.length) break;
     [proposal, said] = [null, ""];
-    messages.push({ role: "assistant", content: reply.content, tool_calls: reply.toolCalls });
+    messages.push({ role: "assistant", content: reply.content, tool_calls: reply.toolCalls, ...(reply.raw !== undefined && { raw: reply.raw }) });
     for (const call of reply.toolCalls) {
       const result = await use(call).catch((err) => {
         if (err instanceof ValidationError) return `It did not work: ${err.message} Correct it and call the tool again.`;

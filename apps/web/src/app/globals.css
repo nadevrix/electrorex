@@ -242,6 +242,23 @@
       padding-right: 27rem;
     }
   }
+  .stage-large {
+    /* As wide as it can be with the buttons still in sight. */
+    position: fixed;
+    inset: 0;
+    width: min(78rem, 100vw - 1.5rem, max(22rem, (100dvh - 19.5rem) * 2));
+    height: fit-content;
+    max-width: none;
+    max-height: calc(100dvh - 1.5rem);
+    margin: auto;
+    overflow-y: auto;
+    border-radius: 14px;
+    background: #1a1f1a url("/art/slate.webp") center / 500px;
+    color: var(--color-bone);
+  }
+  .stage-large::backdrop {
+    background: rgb(8 11 8 / 0.78);
+  }
   .stage-label b {
     display: block;
     color: var(--color-amber-light);

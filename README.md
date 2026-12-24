@@ -44,7 +44,7 @@ You do not need to know how to program. Rex, the assistant in the dashboard, tur
 
 Rex also explains why a payment failed, and prepares limits, pauses, orders and approved contracts. It only proposes: nothing changes until the owner accepts the card. It never sees a key or a secret and cannot take money out.
 
-The model does not write the program. It fills in a description of the machine (parts and rules), which the gateway checks. The program, the wires and the scene come out of that description, so a wrong answer cannot become code that does something else. The model is `deepseek-v4.1-flash`, an open one, on [Adaption](https://adaptionlabs.ai); `AI_URL`, `AI_MODEL` and `AI_KEY` choose any other with the same kind of API. When the model takes only so many questions a minute, the rest wait in line. The ready machines work without any model.
+The model does not write the program. It fills in a description of the machine (parts and rules), which the gateway checks. The program, the wires and the scene come out of that description, so a wrong answer cannot become code that does something else. The model is Claude Haiku 5.5, through the official library of Anthropic. `CLAUDE_MODEL` chooses another Claude, and `AI_URL`, `AI_MODEL` and `AI_KEY` any model with an OpenAI-style API. When the model is busy, the questions wait in line. The ready machines work without any model.
 
 ## Why it is needed
 
@@ -149,7 +149,6 @@ pnpm test:cut      # stops the server in the middle of a payment: it is paid onc
 | `apps/gateway` | The backend: API, limits, keys and transactions |
 | `apps/web` | The website, the dashboard and the 3D scene |
 | `apps/cloudflare` | What runs the gateway and the website on Cloudflare |
-| `apps/ai-bridge` | The step between the gateway and the model of Rex, in Neon Functions |
 | `contracts` | The account of each board, the rules of its owner, and a demo store |
 | `packages/sdk-arduino` | The SDK of the board, for ESP32, ESP8266 and Arduino |
 | `packages/sdk-python` | The same SDK for Raspberry Pi, and a USB bridge |

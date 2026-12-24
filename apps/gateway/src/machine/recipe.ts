@@ -38,7 +38,8 @@ export type Step =
   | { do: "give_nft"; collection: string; who: string; token_id: string; to: string }
   | { do: "record"; what: string; part?: string };
 
-const MAX = { parts: 8, rules: 8, steps: 8, seconds: 3600, minutes: 10_080 };
+/** Steps count as they end up: eight things on together are 8 on, up to 8 waits and 8 off. */
+const MAX = { parts: 8, rules: 8, steps: 24, seconds: 3600, minutes: 10_080 };
 const AMOUNT = /^\d{1,9}(\.\d{1,18})?$/;
 const TOKEN = /^([A-Za-z][A-Za-z0-9.]{1,10}|0x[0-9a-fA-F]{40})$/;
 

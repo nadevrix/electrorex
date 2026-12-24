@@ -4,6 +4,7 @@ import { languageOf } from "../src/assistant/language.js";
 import { sampleMachines } from "./machines.js";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
+import { claudeAi } from "../src/assistant/claude.js";
 import { AiUnavailableError, httpAi, inLine, type ChatAnswer, type ChatRequest } from "../src/assistant/model.js";
 import { config } from "../src/config/env.js";
 import { checkMachine, viewMachine } from "../src/machine/index.js";
@@ -66,6 +67,16 @@ describe("machines", () => {
   it("keeps accents in what people read, and out of the names of the program", () => {
     const { machine } = checkMachine({ ...SODA, title: "Máquina de café", parts: [{ id: "café", kind: "relay", label: "Café", drives: "dispenser" }], rules: [{ when: { event: "order", name: "ábrete" }, then: [{ do: "turn_on", part: "café", seconds: 1 }] }] });
     assert.deepEqual([machine.title, machine.parts[0]!.id, machine.parts[0]!.label, machine.rules[0]!.when], ["Máquina de café", "cafe", "Café", { event: "order", name: "ABRETE" }]);
+  });
+
+  it("does not call long what the person sees as four steps", () => {
+    const kinds = ["dispenser", "bell", "lamp"];
+    const parts = [...SODA.parts, { id: "bell", kind: "buzzer", label: "Bell" }, { id: "lamp", kind: "light", label: "Lamp" }];
+    const then = [{ do: "pay", to: "", who: "Shop", amount: "0.001" }, ...kinds.map((part, i) => ({ do: "turn_on", part, seconds: i + 1, together: i < 2 }))];
+    const first = checkMachine({ ...SODA, parts, rules: [{ when: SODA.rules[0]!.when, then }] });
+    assert.deepEqual([first.problems, first.machine.rules[0]!.then.length], [[], 10]);
+    // It is checked again when it is saved.
+    assert.deepEqual(checkMachine(first.machine), first);
   });
 
   it("turns on things together, each one for its own time", () => {
@@ -233,6 +244,50 @@ describe("assistant", () => {
     }
   });
 
+  it("speaks to Claude in its own format, and gives it back its answers untouched", async () => {
+    const real = globalThis.fetch;
+    const sent: any[] = [];
+    const reply = (stop_reason: string) => ({
+      type: "message", role: "assistant", model: "m", stop_reason, usage: {},
+      content: [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text: "Looking." }, { type: "tool_use", id: "t1", name: "look_at_board", input: { board: "Kiosk" } }],
+    });
+    let next: () => Response = () => Response.json(reply("tool_use"));
+    globalThis.fetch = async (_url, init) => { sent.push(JSON.parse(String(init!.body))); return next(); };
+    try {
+      const ai = claudeAi({ key: "k", model: "claude-haiku-5-5" });
+      const tools = [{ type: "function", function: { name: "look_at_board", description: "Looks", parameters: { type: "object", properties: {} } } }];
+      const request: ChatRequest = { messages: [{ role: "system", content: "You are Rex" }, { role: "user", content: "why?" }], tools, max_tokens: 3000, reasoning_effort: "low" };
+      const first = await ai(request);
+      assert.deepEqual([first.content, first.toolCalls], ["Looking.", [{ id: "t1", type: "function", function: { name: "look_at_board", arguments: '{"board":"Kiosk"}' } }]]);
+      assert.deepEqual([sent[0].system[0].text, sent[0].messages, sent[0].tools[0].name, sent[0].output_config], ["You are Rex", [{ role: "user", content: "why?" }], "look_at_board", { effort: "low" }]);
+
+      const results = ["t1", "t2"].map((id) => ({ role: "tool" as const, tool_call_id: id, content: "It is paused" }));
+      await ai({ ...request, messages: [...request.messages, { role: "assistant", content: first.content, tool_calls: first.toolCalls, raw: first.raw }, ...results] });
+      assert.deepEqual(sent[1].messages[1], { role: "assistant", content: reply("").content });
+      assert.deepEqual(sent[1].messages[2].content.map((b: any) => [b.type, b.tool_use_id]), [["tool_result", "t1"], ["tool_result", "t2"]]);
+      assert.equal(sent[1].messages.length, 3);
+
+      // Cut short: half a call is not run.
+      next = () => Response.json(reply("max_tokens"));
+      assert.deepEqual((await ai(request)).toolCalls, []);
+
+      const fails = async (status: number, type: string, message: string, headers: Record<string, string> = {}) => {
+        next = () => Response.json({ type: "error", error: { type, message } }, { status, headers });
+        const before = sent.length;
+        const err = await ai(request).then(() => null, (e: AiUnavailableError) => e);
+        return [err instanceof AiUnavailableError, err!.usedUp, err!.retryInMs, sent.length - before];
+      };
+      assert.deepEqual(await fails(429, "rate_limit_error", "Slow down", { "retry-after": "13" }), [true, false, 13_250, 1]);
+      assert.deepEqual(await fails(529, "overloaded_error", "Overloaded"), [true, false, 10_250, 1]);
+      assert.deepEqual(await fails(401, "authentication_error", "invalid x-api-key"), [true, true, undefined, 1]);
+      assert.deepEqual(await fails(400, "invalid_request_error", "Your credit balance is too low"), [true, true, undefined, 1]);
+      assert.deepEqual(await fails(400, "invalid_request_error", "You have reached your specified API usage limits."), [true, true, undefined, 1]);
+      assert.deepEqual(await fails(500, "api_error", "oops"), [true, false, undefined, 1]);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
   it("shows a machine to the API keys of its project only", async () => {
     const other = await createServerWithDevice(gw.app, ana, { server: "Other", device: "Door" });
     const keyOf = async (project: string) => (await api(gw.app, "POST", `/v1/servers/${project}/api-keys`, { token: ana, body: { name: "k" } })).body.apiKey as string;
@@ -315,7 +370,10 @@ describe("assistant", () => {
 
     asked = [];
     await say("and now?");
-    assert.match(JSON.stringify(asked[0]!.messages), /It will stop.*waiting for the person: pause/);
+    // What it proposed goes back as a call, never as text that it could copy instead of calling.
+    const [, , made, result] = asked[0]!.messages as any[];
+    assert.deepEqual([made.content, made.tool_calls[0].function.name, JSON.parse(made.tool_calls[0].function.arguments)], ["", "pause_board", { board_name: "Kiosk", paused: true, say: "It will stop." }]);
+    assert.deepEqual([result.role, result.tool_call_id, result.content], ["tool", made.tool_calls[0].id, "The card is waiting for the person."]);
     await api(gw.app, "DELETE", "/v1/assistant", { token: ana });
     assert.deepEqual((await api(gw.app, "GET", "/v1/assistant", { token: ana })).body.messages, []);
     asked = [];

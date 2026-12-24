@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Maximize2 } from "lucide-react";
 import { CopyLine } from "@/components/ui";
 import { RANGES, Simulation, triggerLabel, type SimulationState } from "@/lib/simulate";
 import type { MachineView } from "@/lib/machine";
@@ -11,7 +11,7 @@ import type { MachineScene } from "@/scene/machineScene";
 const TONE = { event: "text-amber-light font-bold", step: "text-bone", money: "text-rex-light font-semibold", bad: "text-[#ff9b80] font-semibold" };
 
 /** A machine that works in front of whoever is deciding whether to build it. Its rules are the real ones; its money is not. */
-export function MachineStage({ view, compact = false, board }: { view: MachineView; compact?: boolean; board?: { route: string; secret: string; address: string; network: string } }) {
+export function MachineStage({ view, compact = false, onEnlarge, board }: { view: MachineView; compact?: boolean; onEnlarge?: () => void; board?: { route: string; secret: string; address: string; network: string } }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<MachineScene | null>(null);
   const [look, setLook] = useState<"loading" | "ready" | "flat">("loading");
@@ -92,7 +92,14 @@ export function MachineStage({ view, compact = false, board }: { view: MachineVi
       </div>
       <div className={`border-t border-white/12 p-4 ${compact ? "" : "grid gap-5 sm:p-5 lg:grid-cols-[1fr_22rem]"}`}>
         <div className="min-w-0">
-          <p className="mb-3 font-bold text-bone">Try it</p>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="font-bold text-bone">Try it</p>
+            {onEnlarge && (
+              <button type="button" className="btn btn-slate btn-sm" onClick={onEnlarge}>
+                <Maximize2 className="h-4 w-4" aria-hidden="true" /> Enlarge
+              </button>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2.5 empty:hidden">
             {buttons.map(([i, label]) => (
               <button key={i} type="button" className="btn btn-amber btn-sm" disabled={real && state?.busy} onClick={() => sim.current?.trigger(i)}>

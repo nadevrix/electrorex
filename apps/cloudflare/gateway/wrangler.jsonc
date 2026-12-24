@@ -12,7 +12,8 @@
   "observability": { "enabled": true },
   "durable_objects": { "bindings": [{ "name": "GATEWAY", "class_name": "Gateway" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gateway"] }],
-  // The rest are secrets: DATABASE_URL, MASTER_KEY, SESSION_SECRET, RELAYER_PRIVATE_KEY, PLATFORM_OWNER_PRIVATE_KEY.
+  // The rest are secrets: DATABASE_URL, MASTER_KEY, SESSION_SECRET, RELAYER_PRIVATE_KEY, PLATFORM_OWNER_PRIVATE_KEY,
+  // ANTHROPIC_API_KEY.
   "vars": {
     "NODE_ENV": "production",
     "DEFAULT_CHAIN": "arbitrum-sepolia",

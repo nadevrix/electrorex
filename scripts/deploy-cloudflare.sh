@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publishes the gateway and the website in Cloudflare. The secrets are read from .secrets/cloudflare.env:
-# DATABASE_URL, DATABASE_SSL, MASTER_KEY, SESSION_SECRET, RELAYER_PRIVATE_KEY and PLATFORM_OWNER_PRIVATE_KEY.
+# DATABASE_URL, DATABASE_SSL, MASTER_KEY, SESSION_SECRET, RELAYER_PRIVATE_KEY, PLATFORM_OWNER_PRIVATE_KEY, and
+# ANTHROPIC_API_KEY for the assistant.
 #   pnpm deploy:cloudflare            everything
 #   pnpm deploy:cloudflare --no-build with the website that is already in apps/web/out
 set -euo pipefail

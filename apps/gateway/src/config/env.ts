@@ -144,7 +144,8 @@ export const config = {
   /** Everything that one address may ask for: many boards can share it. */
   ipRateLimitPerMinute: int("IP_RATE_LIMIT_PER_MINUTE", 1200, 1, 1_000_000),
   authRateLimitPerMinute: int("AUTH_RATE_LIMIT_PER_MINUTE", 10, 1, 10_000),
-  /** Model of the assistant: any service with the chat completions format. Without a URL, the host may bring its own. */
+  /** Model of the assistant: Claude, or else any service with the chat completions format. Without either, no assistant. */
+  claude: env.ANTHROPIC_API_KEY ? { key: env.ANTHROPIC_API_KEY, model: env.CLAUDE_MODEL || "claude-haiku-5-5" } : null,
   ai: env.AI_URL && env.AI_MODEL ? { url: env.AI_URL, model: env.AI_MODEL, key: env.AI_KEY ?? "" } : null,
   assistantMessagesPerDay: int("ASSISTANT_MESSAGES_PER_DAY", 25, 1, 100_000),
   allowPrivateWebhooks: env.ALLOW_PRIVATE_WEBHOOKS === "true" || (!isProduction && env.ALLOW_PRIVATE_WEBHOOKS !== "false"),
