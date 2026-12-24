@@ -9,6 +9,10 @@ import { createRequireAuth, HttpError, requireOwner } from "../authMiddleware.js
 const SHOWN = 40;
 const VERSIONS_KEPT = 20;
 
+/** Characters that the database refuses: an answer that cannot be saved has been paid for nothing. */
+const clean = (text: string) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "");
+const cleanAll = <T>(value: T): T => JSON.parse(JSON.stringify(value), (_key, v) => (typeof v === "string" ? clean(v) : v));
+
 /** Machines described with data, and the assistant that writes those descriptions (docs/04-platform-api.md). */
 export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: { db: DbClient; ai: Ai | null }): Promise<void> {
   const auth = { preHandler: createRequireAuth(db) };
@@ -87,7 +91,7 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
     if (!ai) throw new HttpError(503, "This server has no assistant. Everything else works.");
     const { userId } = req.auth!;
     const body = (req.body ?? {}) as { message?: unknown; board?: unknown; machine?: unknown };
-    const message = typeof body.message === "string" ? body.message.trim() : "";
+    const message = typeof body.message === "string" ? clean(body.message).trim() : "";
     if (!message || message.length > 1000) throw new HttpError(400, "Write a message of up to 1000 characters.");
     if (asking.has(userId)) throw new HttpError(429, "Rex is still answering your last question.");
     asking.add(userId);
@@ -98,14 +102,25 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
     }
   });
 
+  /** Takes one of the questions of today, or refuses. In one step: many at once cannot pass a limit. */
+  async function takeOne(userId: string, asksTheModel: boolean): Promise<void> {
+    const { rows } = await db.query<{ mine: number | null; everyone: number | null }>(
+      `WITH mine AS (
+         INSERT INTO assistant_days AS d (day, who, n) VALUES ((now() AT TIME ZONE 'utc')::date, $1, 1)
+         ON CONFLICT (day, who) DO UPDATE SET n = d.n + 1 WHERE d.n < $2 RETURNING n
+       ), everyone AS (
+         INSERT INTO assistant_days AS d (day, who, n) SELECT (now() AT TIME ZONE 'utc')::date, 'all', 1 FROM mine WHERE $4
+         ON CONFLICT (day, who) DO UPDATE SET n = d.n + 1 WHERE d.n < $3 RETURNING n
+       ) SELECT (SELECT n FROM mine) AS mine, (SELECT n FROM everyone) AS everyone`,
+      [userId, config.assistantMessagesPerDay, config.assistantMessagesPerDayInAll, asksTheModel]
+    );
+    if (rows[0]!.mine === null) throw new HttpError(429, "That is all for today: you can write to Rex again tomorrow. Everything else works.");
+    if (asksTheModel && rows[0]!.everyone === null) throw new HttpError(503, "Rex has answered all it can today. The ready machines work without it.");
+  }
+
   async function reply(req: FastifyRequest, userId: string, message: string, body: { board?: unknown; machine?: unknown }): Promise<{ messages: AssistantMessage[] }> {
     if (!ai) throw new HttpError(503, "This server has no assistant. Everything else works.");
-    const { rows } = await db.query<{ mine: string; everyone: string }>(
-      "SELECT count(*) FILTER (WHERE user_id = $1) AS mine, count(*) AS everyone FROM assistant_messages WHERE role = 'user' AND created_at > now() - interval '24 hours'",
-      [userId]
-    );
-    if (Number(rows[0]!.everyone) >= config.assistantMessagesPerDayInAll) throw new HttpError(503, "Rex has answered all it can today. The ready machines work without it.");
-    if (Number(rows[0]!.mine) >= config.assistantMessagesPerDay) throw new HttpError(429, "That is all for today: you can write to Rex again tomorrow. Everything else works.");
+    await takeOne(userId, body.machine === undefined);
 
     let result: Awaited<ReturnType<typeof answer>>;
     try {
@@ -119,6 +134,7 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
       req.log.error({ err: err.message }, "assistant");
       throw new HttpError(503, err.usedUp ? "Rex cannot answer for now. The ready machines work without it." : "Rex did not answer. Try again in a moment.");
     }
+    result = cleanAll(result);
     // Both together: a question without its answer would confuse the next one.
     const { rows: saved } = await db.query<AssistantMessage>(
       `INSERT INTO assistant_messages (user_id, role, content, proposal)

@@ -205,7 +205,7 @@ export function checkMachine(input: unknown): { machine: Machine; problems: stri
             problems.push(`${at}: ${err instanceof ValidationError ? err.message : `"${plain(signature, 60)}" is not a function such as "buy(uint256)".`}`);
           }
           const args = Array.isArray(s.args) ? s.args : [];
-          if (!/^[\x20-\x7e]{0,300}$/.test(JSON.stringify(args))) problems.push(`${at}: args are too long or have strange characters.`);
+          if (!/^(?!.*\\u)[\x20-\x7e]{0,300}$/.test(JSON.stringify(args))) problems.push(`${at}: args are too long or have strange characters.`);
           const value = s.value === undefined || s.value === null || s.value === "" || Number(s.value) === 0 ? {} : { value: amount(s.value, `${at}, value`) };
           steps.push({ do: "call_contract", contract: address(s.contract, at), who: who || "The contract", function: signature, args, ...value });
           break;

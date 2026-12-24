@@ -425,19 +425,47 @@ describe("assistant", () => {
     assert.equal((await say("and now?")).status, 200);
   });
 
-  it("limits the messages of a day, also after clearing the conversation", async () => {
-    const { rows } = await gw.db.query<{ id: string }>("SELECT id FROM users WHERE username = 'ana_rex'");
-    await gw.db.query("INSERT INTO assistant_messages (user_id, role, content, hidden) SELECT $1, 'user', 'x', true FROM generate_series(1, $2::int)", [rows[0]!.id, config.assistantMessagesPerDay]);
+  /** As if these questions had been asked today. */
+  const askedToday = (who: string, n: number) =>
+    gw.db.query("INSERT INTO assistant_days (day, who, n) VALUES ((now() AT TIME ZONE 'utc')::date, $1, $2) ON CONFLICT (day, who) DO UPDATE SET n = $2", [who, n]);
+  const count = async (who: string) => (await gw.db.query<{ n: number }>("SELECT n FROM assistant_days WHERE who = $1", [who])).rows[0]?.n ?? 0;
+  const idOf = async (name: string) => (await gw.db.query<{ id: string }>("SELECT id FROM users WHERE username = $1", [name])).rows[0]!.id;
+
+  it("counts a question before asking it, also if it fails or is cleared", async () => {
+    const id = await idOf("ana_rex");
+    const before = await count(id);
+    script = [new AiUnavailableError(false, "busy")];
+    assert.equal((await say("hello")).status, 503);
+    await api(gw.app, "DELETE", "/v1/assistant", { token: ana });
+    assert.equal(await count(id), before + 1);
+
+    await askedToday(id, config.assistantMessagesPerDay);
+    asked = [];
     assert.equal((await say("one more")).status, 429);
     assert.equal(asked.length, 0);
+    await askedToday(id, 0);
   });
 
-  it("limits the messages of everyone together, however many accounts they open", async () => {
+  it("saves an answer whatever characters come in it", async () => {
+    script = [{ content: "Hel\u0000lo \ud83d" }];
+    const { status, body } = await say("hi\u0000 there");
+    assert.deepEqual([status, body.messages.map((m: any) => m.content)], [200, ["hi there", "Hello "]]);
+    script = [call("approve_contract", { board_name: "Kiosk", name: "Sh\u0000op", address: `0x${"ab".repeat(20)}`, functions: ["buy(uint256)"], say: "Look at it." })];
+    const contract = await say("approve it");
+    assert.deepEqual([contract.status, contract.body.messages[1].proposal.name], [200, "Shop"]);
+    const pay = { do: "call_contract", contract: "", who: "Shop", function: "buy(string)", args: ["a\u0000"] };
+    assert.match(checkMachine({ ...SODA, rules: [...SODA.rules, { when: { event: "order", name: "BUY" }, then: [pay] }] }).problems.join(), /strange characters/);
+  });
+
+  it("limits the questions of everyone together, and the ready machines go on", async () => {
+    await askedToday("all", config.assistantMessagesPerDayInAll - 1);
     asked = [];
-    const { rows } = await gw.db.query<{ id: string }>("SELECT id FROM users WHERE username = 'ana_rex'");
-    await gw.db.query("INSERT INTO assistant_messages (user_id, role, content, hidden) SELECT $1, 'user', 'x', true FROM generate_series(1, $2::int)", [rows[0]!.id, config.assistantMessagesPerDayInAll]);
-    const { status, body } = await say("hello", bob);
-    assert.deepEqual([status, asked.length], [503, 0]);
-    assert.match(body.error, /ready machines work/);
+    script = [{ content: "Hello." }];
+    // Two people at once, and only one question left.
+    const both = await Promise.all([say("hello"), say("hello", bob)]);
+    assert.deepEqual([both.map((r) => r.status).sort(), asked.length], [[200, 503], 1]);
+    assert.match(both.find((r) => r.status === 503)!.body.error, /ready machines work/);
+    const ready = await api(gw.app, "POST", "/v1/assistant", { token: bob, body: { message: "this one", machine: SODA } });
+    assert.deepEqual([ready.status, await count("all")], [200, config.assistantMessagesPerDayInAll]);
   });
 });
