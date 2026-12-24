@@ -24,7 +24,7 @@ export default function CreditsPage() {
       </div>
       <main className="mx-auto max-w-4xl px-4 pt-12 sm:px-6">
         <PageHead title={<T>Photo credits</T>}>
-          <T>The scenery comes from Poly Haven, which shares it in the public domain (CC0). The robot, the objects, the film and the amber are ours.</T>
+          <T>The scenery comes from Poly Haven, which shares it in the public domain (CC0). The robot T-Rex of the cover and the artwork of the logo were generated with AI (Google Gemini) and edited by us. The objects, the film and the amber are made with our own code.</T>
         </PageHead>
         <ul className="grid gap-5 sm:grid-cols-2">
           {PHOTOS.map(([src, name, id, href]) => (

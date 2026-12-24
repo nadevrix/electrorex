@@ -146,7 +146,7 @@ Deployed on Arbitrum Sepolia:
 | `ElectrorexDeviceAccount`: the EIP-7702 account every board wallet delegates to | [`0x54caec70ed8ee02785b768f37a7722f7063c95e2`](https://sepolia.arbiscan.io/address/0x54caec70ed8ee02785b768f37a7722f7063c95e2) |
 | `DemoStore`: a third-party shop used in the examples | [`0xd9309547c396132480a150bbf3687f28ff1da1b8`](https://sepolia.arbiscan.io/address/0xd9309547c396132480a150bbf3687f28ff1da1b8) |
 
-Neither core contract has an admin or an upgrade path, and neither holds funds. A network is opened on purpose, never by accident: it must be named in `ENABLED_CHAINS` and both contracts must be deployed there, or the gateway refuses to start. The steps for Arbitrum One are in [docs/03 §8](./docs/03-arbitrum-contratos-y-custodia.md).
+Neither core contract has an admin or an upgrade path, and neither holds funds. Mainnet is ready and waiting for its contracts: everything else (the switch, the per-network projects, the limits) already works the same on both networks. Arbitrum One opens the moment the addresses of its two contracts are written in the settings (`REGISTRY_ADDRESS_ARBITRUM_ONE` and `DEVICE_ACCOUNT_ADDRESS_ARBITRUM_ONE`); with only one of them, the gateway refuses to start. The steps are in [docs/03 §8](./docs/03-arbitrum-contratos-y-custodia.md).
 
 ## Run it locally
 
@@ -207,7 +207,7 @@ What this version does not do yet. Read it before trusting it with anything valu
 
 ## How it was built
 
-Electrorex was built by one person, with Claude Code as a pair programmer for most of the code and documentation, and with Claude Haiku 5.5 inside the product as Rex. The 3D objects and the short film on the home page are modelled and rendered with code ([`tools/art`](./tools/art)); the sources and licences of every image are in [`apps/web/public/art/CREDITS.txt`](./apps/web/public/art/CREDITS.txt).
+Electrorex was built by one person, with Claude Code as a pair programmer for most of the code and documentation, and with Claude Haiku 5.5 inside the product as Rex. The robot T-Rex of the cover and the artwork of the logo were generated with Google Gemini and then edited. The 3D objects and the short film on the home page are modelled and rendered with code ([`tools/art`](./tools/art)); the sources and licences of every image are in [`apps/web/public/art/CREDITS.txt`](./apps/web/public/art/CREDITS.txt).
 
 ## License
 

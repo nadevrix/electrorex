@@ -1,5 +1,9 @@
 Images of the Electrorex website. All third-party material is CC0 or public domain.
 
+Generated with AI (Google Gemini), then cut, traced and edited for this project
+  docs/assets/asset-hero-electrorex.png   the robot T-Rex of the cover; rex.webp and its layers are cut from it
+  docs/assets/electrorex-logo-dark.png    the artwork of the logo; the SVG logo is traced from it by tools/art/logo.py
+
 Poly Haven (CC0, https://polyhaven.com)
   forest.webp, forest-deep.webp        HDRI "misty_pines"
   fern-a.webp, fern-b.webp             model "fern_02"
