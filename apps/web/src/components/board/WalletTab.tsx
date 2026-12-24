@@ -27,7 +27,7 @@ function AddressQr({ address }: { address: string }) {
     return { d, n };
   }, [address]);
   return (
-    <svg viewBox={`-2 -2 ${path.n + 4} ${path.n + 4}`} role="img" aria-label="QR code of the wallet address" className="h-36 w-36 flex-none rounded-xl bg-white" shapeRendering="crispEdges">
+    <svg viewBox={`-2 -2 ${path.n + 4} ${path.n + 4}`} role="img" aria-label="QR code for the wallet address" className="h-36 w-36 flex-none rounded-xl bg-white" shapeRendering="crispEdges">
       <path d={path.d} fill="#1b1206" />
     </svg>
   );
@@ -64,7 +64,7 @@ function SendForm({ board, wallet, onSent }: { board: Board; wallet: Wallet; onS
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="send-what" label="What">
+        <Field id="send-what" label="What to send">
           <select id="send-what" className="field" value={what} onChange={(e) => setWhat(e.target.value)}>
             <option value={wallet.symbol}>{wallet.symbol}</option>
             {wallet.tokens.map((t) => (
@@ -77,7 +77,7 @@ function SendForm({ board, wallet, onSent }: { board: Board; wallet: Wallet; onS
           </select>
         </Field>
         {isNft ? (
-          <Field id="send-id" label="Number of the item">
+          <Field id="send-id" label="Item number">
             <input id="send-id" className="field" required inputMode="numeric" pattern="[0-9]+" autoComplete="off" placeholder="42" value={tokenId} onChange={(e) => setTokenId(e.target.value)} />
           </Field>
         ) : (
@@ -87,15 +87,15 @@ function SendForm({ board, wallet, onSent }: { board: Board; wallet: Wallet; onS
         )}
       </div>
       {(isNft || what === OTHER) && (
-        <Field id="send-token" label={isNft ? "Address of the collection" : "Address of the token"}>
+        <Field id="send-token" label={isNft ? "Collection address" : "Token address"}>
           <input id="send-token" className="field font-mono text-sm" required pattern={ADDRESS} spellCheck={false} autoComplete="off" placeholder="0x…" value={token} onChange={(e) => setToken(e.target.value)} />
         </Field>
       )}
-      <Field id="send-to" label="Send to" hint="An address on Arbitrum. Check it well: it cannot be undone.">
+      <Field id="send-to" label="Send to" hint="An Arbitrum address. Double-check it: sending cannot be undone.">
         <input id="send-to" className="field font-mono text-sm" required pattern={ADDRESS} spellCheck={false} autoComplete="off" placeholder="0x…" aria-describedby="send-to-hint" value={to} onChange={(e) => setTo(e.target.value)} />
       </Field>
       {error && <Notice tone="bad">{error}</Notice>}
-      {sent && !error && <Notice tone="good">On its way. It appears below in a moment.</Notice>}
+      {sent && !error && <Notice tone="good">On its way. It will appear below in a moment.</Notice>}
       <button type="submit" disabled={busy} className="btn btn-amber">
         {busy ? "Sending…" : "Send"}
       </button>
@@ -146,12 +146,12 @@ export function WalletTab({ board, activity, reload }: { board: Board; activity:
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Panel art="coin" title="Load it" intro={empty ? "The wallet is empty, so the board cannot pay for anything yet." : "Anyone can send money to this wallet."}>
           <ol className="list-decimal space-y-3 pl-5 leading-relaxed marker:font-bold">
-            <li>Copy the address above, or scan its code.</li>
+            <li>Copy the address above, or scan its QR code.</li>
             {network?.testnet !== false ? (
               <li>
                 {faucet ? (
                   <>
-                    Ask for free test ETH in{" "}
+                    Get free test ETH from{" "}
                     <a href={faucet} target="_blank" rel="noreferrer" className="link">
                       this faucet
                     </a>
@@ -163,9 +163,9 @@ export function WalletTab({ board, activity, reload }: { board: Board; activity:
                 from your own wallet on {network?.name ?? "the test network"}.
               </li>
             ) : (
-              <li>Send ETH or tokens to it from your own wallet, choosing the {network.name} network.</li>
+              <li>Send ETH or tokens to it from your own wallet, on the {network.name} network.</li>
             )}
-            <li>The balance updates here by itself.</li>
+            <li>The balance updates here on its own.</li>
           </ol>
           <p className="mt-4 leading-relaxed text-ink-soft">It pays for what the board buys. The network fees are on us.</p>
         </Panel>

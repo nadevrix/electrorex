@@ -39,7 +39,7 @@ export function CommandsTab({ board, commands, reload }: { board: Board; command
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.2fr]">
-      <Panel art="bell" title="Tell it to do something" intro="The board receives the order in its onCommand function, and answers whether it did it. Your code decides what each word means.">
+      <Panel art="bell" title="Tell it to do something" intro="The board receives the order in its onCommand function and reports back whether it did it. Your code decides what each word means.">
         <form onSubmit={submit} className="space-y-4">
           <Field id="cmd-action" label="Order">
             <input id="cmd-action" className="field font-mono" required maxLength={64} autoComplete="off" placeholder="OPEN" value={action} onChange={(e) => setAction(e.target.value.toUpperCase())} />
@@ -51,12 +51,12 @@ export function CommandsTab({ board, commands, reload }: { board: Board; command
           <button type="submit" disabled={busy || !board.is_active} className="btn btn-amber">
             {busy ? "Sending…" : "Send order"}
           </button>
-          {!board.is_active && <p className="text-ink-soft">The board is paused. Turn it on in Settings first.</p>}
+          {!board.is_active && <p className="text-ink-soft">The board is paused. Turn it back on in Settings first.</p>}
         </form>
       </Panel>
-      <Panel title="Orders sent">
+      <Panel title="Sent orders">
         {commands.length === 0 ? (
-          <Empty art="bell">None yet. If the board is off when you send one, it waits up to 5 minutes for it.</Empty>
+          <Empty art="bell">None yet. If the board is offline when you send one, the order waits up to 5 minutes for it.</Empty>
         ) : (
           <ul className="divide-y divide-stone-line">
             {commands.map((c) => (

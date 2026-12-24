@@ -55,7 +55,7 @@ export function MachineStage({ view, compact = false, onEnlarge, board }: { view
     for (const p of parts) out.set(`part:${p.id}`, p.label);
     for (const s of steps) if (s.do === "pay" || s.do === "call_contract") out.set(`payee:${s.who}`, s.who);
     if (machine.rules.some((r) => r.when.event === "paid")) out.set("customer", "Customer");
-    else if (steps.some((s) => s.do === "give_nft")) out.set("customer", "Who gets it");
+    else if (steps.some((s) => s.do === "give_nft")) out.set("customer", "Recipient");
     if (steps.some((s) => s.do === "record")) out.set("chain", "Arbitrum");
     return [...out];
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,7 +127,7 @@ export function MachineStage({ view, compact = false, onEnlarge, board }: { view
                 <input type="range" min={min} max={max} value={value} onChange={(e) => sim.current?.read(p.id, Number(e.target.value))} className="mt-1.5 h-8 w-full accent-amber" />
                 {line && "value" in line && (
                   <span className="text-[0.9rem] text-bone-soft">
-                    It acts {line.event} {line.value} {p.unit}
+                    It reacts {line.event} {line.value} {p.unit}
                   </span>
                 )}
               </label>
@@ -139,13 +139,13 @@ export function MachineStage({ view, compact = false, onEnlarge, board }: { view
                 <input type="checkbox" checked={real} onChange={(e) => toggle(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none accent-amber" />
                 <span>
                   <b className="block font-bold">Do it for real on {board.network}</b>
-                  <span className="text-[0.92rem] leading-snug text-bone-soft">This page takes the place of the board and uses its wallet, before you have the board.</span>
+                  <span className="text-[0.92rem] leading-snug text-bone-soft">This page stands in for the board and uses its wallet, before you even have the board.</span>
                 </span>
               </label>
               {real && (
                 <div className="mt-3 text-ink">
                   <CopyLine value={board.address} what="address" />
-                  <p className="mt-2 text-[0.92rem] leading-snug text-bone-soft">What it pays comes out of this wallet: load it first. Writing on Arbitrum costs it nothing.</p>
+                  <p className="mt-2 text-[0.92rem] leading-snug text-bone-soft">Whatever it pays comes out of this wallet, so load it first. Writing to Arbitrum costs it nothing.</p>
                 </div>
               )}
             </div>
@@ -166,7 +166,7 @@ export function MachineStage({ view, compact = false, onEnlarge, board }: { view
                 </li>
               ))
             ) : (
-              <li className="text-bone-soft">Nothing yet. Use the buttons.</li>
+              <li className="text-bone-soft">Nothing yet. Try the buttons.</li>
             )}
           </ol>
         </div>

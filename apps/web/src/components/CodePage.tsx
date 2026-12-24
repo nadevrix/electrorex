@@ -23,7 +23,7 @@ export function CodePage({ signedIn }: { signedIn: boolean }) {
           </button>
         ))}
       </div>
-      <Panel title="What it can do" intro="One example for each thing. Copy what you need into your program.">
+      <Panel title="What it can do" intro="One example of each. Copy what you need into your code.">
         <Recipes kind={kind} />
       </Panel>
       <Panel
@@ -34,7 +34,7 @@ export function CodePage({ signedIn }: { signedIn: boolean }) {
             <Link href={signedIn ? "/dashboard/boards/new" : "/register"} className="link">
               {signedIn ? "add a board" : "create an account and add a board"}
             </Link>
-            , you get these steps with its route and secret already written.
+            , you get these steps with its route and secret already filled in.
           </>
         }
       >

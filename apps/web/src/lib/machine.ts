@@ -49,7 +49,7 @@ export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "m
   {
     id: "soda",
     art: "shop",
-    name: "A machine that sells",
+    name: "A vending machine",
     body: "It gets paid and hands over a soda.",
     ask: "A soda machine that takes crypto and coins",
     machine: {
@@ -78,7 +78,7 @@ export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "m
   {
     id: "parking",
     art: "barrier",
-    name: "A parking that charges",
+    name: "A parking lot that charges",
     body: "The barrier goes up when someone pays.",
     ask: "A parking barrier that opens when someone pays",
     machine: {
@@ -95,7 +95,7 @@ export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "m
     id: "garden",
     art: "meter",
     name: "A garden that waters itself",
-    body: "It watches the soil and writes it on Arbitrum.",
+    body: "It watches the soil and records it on Arbitrum.",
     ask: "Water my plants when the soil is dry",
     machine: {
       title: "Garden",

@@ -117,7 +117,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       setToken(data.token);
       router.push("/dashboard");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Authentication failed";
+      const msg = err instanceof Error ? err.message : "That did not work. Try again.";
       setServerError(msg);
       setAnnouncement(msg);
       userRef.current?.focus();
@@ -135,7 +135,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         <div className="slab-card on-stone mx-auto w-full max-w-lg p-6 sm:p-9">
           <h1 className="display carved text-[clamp(1.7rem,4vw,2.3rem)]">{isRegister ? "Create your account" : "Welcome back"}</h1>
           <p className="mt-2 leading-relaxed text-ink-soft">
-            {isRegister ? "Next, you give your first board a wallet." : "Sign in to see your boards and their wallets."}
+            {isRegister ? "Next, you will give your first board a wallet." : "Sign in to see your boards and their wallets."}
           </p>
 
           <div aria-live="polite" className="sr-only">
@@ -188,9 +188,9 @@ export function AuthForm({ mode }: AuthFormProps) {
                 onChange={(e) => setPassword(e.target.value)}
                 className="field"
               />
-              {isRegister && <span className="field-hint">At least 8 characters. Save it well: we cannot send you a new one by email yet.</span>}
+              {isRegister && <span className="field-hint">At least 8 characters. Keep it safe: we cannot reset it by email yet.</span>}
               <span id="password-error" className="field-error-msg">
-                {isRegister ? "Use at least 8 characters." : "Write your password."}
+                {isRegister ? "Use at least 8 characters." : "Enter your password."}
               </span>
             </div>
 
@@ -202,7 +202,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           </form>
 
           <p className="mt-6 text-ink-soft">
-            {isRegister ? "Do you have an account?" : "Is it your first time?"}{" "}
+            {isRegister ? "Already have an account?" : "First time here?"}{" "}
             <Link href={isRegister ? "/login" : "/register"} className="link">
               {isRegister ? "Sign in" : "Create an account"}
             </Link>

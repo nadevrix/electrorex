@@ -7,9 +7,9 @@ export type BoardKind = "ESP32" | "ESP8266" | "ARDUINO" | "RASPBERRY_PI" | "OTHE
 export const BOARD_KINDS: Array<{ id: BoardKind; name: string; note: string }> = [
   { id: "ESP32", name: "ESP32", note: "Connects over Wi-Fi" },
   { id: "ESP8266", name: "ESP8266", note: "NodeMCU, Wemos D1 mini. Wi-Fi" },
-  { id: "ARDUINO", name: "Arduino", note: "Uno, Nano, Mega. With a Wi-Fi module, or by USB" },
+  { id: "ARDUINO", name: "Arduino", note: "Uno, Nano, Mega. With a Wi-Fi module, or over USB" },
   { id: "RASPBERRY_PI", name: "Raspberry Pi", note: "Or any Linux computer. Python" },
-  { id: "OTHER", name: "Any other device or server", note: "Whatever can send a web request, in any language" },
+  { id: "OTHER", name: "Any other device or server", note: "Anything that can send a web request, in any language" },
 ];
 
 export const toBoardKind = (chip: string): BoardKind =>
@@ -18,8 +18,8 @@ export const toBoardKind = (chip: string): BoardKind =>
 /** An Arduino has no internet of its own. This is who lends it. */
 export type ArduinoWay = "module" | "usb";
 export const ARDUINO_WAYS: Array<{ id: ArduinoWay; name: string; note: string }> = [
-  { id: "module", name: "With a Wi-Fi module", note: "An ESP8266 or ESP32, joined by wires. No computer." },
-  { id: "usb", name: "By USB to a computer", note: "A PC or a Raspberry Pi that stays on. No extra parts." },
+  { id: "module", name: "With a Wi-Fi module", note: "An ESP8266 or ESP32, wired to it. No computer." },
+  { id: "usb", name: "Over USB to a computer", note: "A PC or a Raspberry Pi that stays on. No extra parts." },
 ];
 
 export interface Credentials {
@@ -109,9 +109,9 @@ void loop() {
 
 const ARDUINO_WITH_MODULE = `#include <Electrorex.h>
 
-#if defined(HAVE_HWSERIAL1)  // Mega, Leonardo: use the pins RX1 and TX1
+#if defined(HAVE_HWSERIAL1)  // Mega, Leonardo: use pins RX1 and TX1
 #define cable Serial1
-#else                        // Uno, Nano: pin 2 hears, pin 3 talks
+#else                        // Uno, Nano: pin 2 listens, pin 3 talks
 #include <SoftwareSerial.h>
 SoftwareSerial cable(2, 3);
 #endif
@@ -163,14 +163,14 @@ console.log(await ask("GET", "/v1/hw/wallet"));
 `;
 
 export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = "module"): GuideStep[] {
-  const whose = c.sample ? "This is an example: write the route and the secret of your own board, which are in its Connect tab." : "It already has the route and the secret of this board.";
+  const whose = c.sample ? "This is an example: use your own board's route and secret, which are in its Connect tab." : "It already has this board's route and secret.";
   const ids = c.sample ? [c.route, c.secret] : [];
   if (kind === "ESP32" || kind === "ESP8266") {
     return [
       ARDUINO_LIBRARY,
       {
         title: "Upload this sketch",
-        body: `${whose} Write your Wi-Fi name and password, and upload it. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.`,
+        body: `${whose} Fill in your Wi-Fi name and password, then upload it. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.`,
         file: "board.ino",
         code: wifiSketch(kind, c),
         replace: [...ids, "YOUR_WIFI", "YOUR_WIFI_PASSWORD"],
@@ -181,7 +181,7 @@ export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = 
     return [
       {
         title: "Try it now",
-        body: "Paste this in a terminal. The answer has the address of the wallet and its balance. That is all there is to it: your device sends a message, and gets an answer.",
+        body: "Paste this into a terminal. The answer has the wallet's address and balance. That is all there is to it: your device sends a message and gets an answer.",
         file: "Terminal",
         code: `curl ${c.gatewayUrl}/v1/hw/wallet \\
   -H "X-Electrorex-Route: ${c.route}" \\
@@ -189,14 +189,14 @@ export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = 
 `,
       },
       {
-        title: "Sign the messages in your program",
-        body: "That test sends the secret itself. A real device keeps it and sends a signature: the HMAC-SHA256 of the time, the method, the path, the route and the body, joined by dots. Almost every language can do it. This is the whole of it in JavaScript, for Node.js 18 or newer. A device without a clock can ask GET /v1/hw/time.",
+        title: "Sign the messages in your code",
+        body: "That test sends the secret itself. A real device keeps it and sends a signature: the HMAC-SHA256 of the time, the method, the path, the route and the body, joined by dots. Almost every language can do it. Here is the whole thing in JavaScript, for Node.js 18 or newer. A device without a clock can call GET /v1/hw/time.",
         file: "board.mjs",
         code: signedRequest(c),
       },
       {
         title: "One server for many machines?",
-        body: "Add each machine here as a board, so each one has its own wallet, limits and history. Your server speaks for all of them, using the route and the secret of the one that acts.",
+        body: "Add each machine here as a board, so each one has its own wallet, limits and history. Your server speaks for all of them, using the route and secret of whichever one is acting.",
       },
     ];
   }
@@ -205,26 +205,26 @@ export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = 
       ARDUINO_LIBRARY,
       {
         title: "Upload this to the Wi-Fi module",
-        body: "It gives internet to the Arduino, and nothing else. Any ESP8266 (NodeMCU, Wemos D1 mini) or ESP32 works. Write your Wi-Fi name and password.",
+        body: "Its only job is to give the Arduino internet. Any ESP8266 (NodeMCU, Wemos D1 mini) or ESP32 works. Fill in your Wi-Fi name and password.",
         file: "module.ino",
         code: moduleSketch(c),
         replace: [...ids, "YOUR_WIFI", "YOUR_WIFI_PASSWORD"],
       },
       {
         title: "Upload this to the Arduino",
-        body: "This is where your own program goes. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.",
+        body: "This is where your own code goes. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.",
         file: "board.ino",
         code: ARDUINO_WITH_MODULE,
       },
       {
-        title: "Join them with wires",
-        body: "The Arduino speaks at 5 V and the module takes 3.3 V, so the last wire needs two resistors: 1k between pin 3 and the module, and 2k from there to GND. Without them the module can burn. If each one has its own USB cable, skip the 5V wire.",
+        title: "Wire them together",
+        body: "The Arduino works at 5 V and the module at 3.3 V, so the last wire needs two resistors: 1k between pin 3 and the module, and 2k from there to GND. Without them the module can burn out. If each one has its own USB cable, skip the 5V wire.",
         wires: [
           ["Wi-Fi module", "Arduino Uno or Nano"],
           ["GND", "GND"],
           ["VIN or 5V", "5V"],
-          ["D6 (on an ESP32, 17)", "Pin 2"],
-          ["D5 (on an ESP32, 16)", "Pin 3, through the resistors"],
+          ["D6 (17 on an ESP32)", "Pin 2"],
+          ["D5 (16 on an ESP32)", "Pin 3, through the resistors"],
         ],
       },
     ];
@@ -303,7 +303,7 @@ export const RECIPES: Recipe[] = [
   {
     thing: "coin",
     title: "Pay someone",
-    body: "You need their address: 0x and 40 characters. Amounts are text: \"0.01\" is 0.01 ETH.",
+    body: "You need their address: 0x followed by 40 characters. Amounts are text: \"0.01\" is 0.01 ETH.",
     code: {
       wifi: `auto payment = board.wallet.send(shop, "0.0001");
 if (board.wallet.wait(payment)) Serial.println("Paid");
@@ -325,7 +325,7 @@ will not pay twice.`,
   {
     thing: "wallet",
     title: "Get paid",
-    body: "Waits until the money reaches this wallet. Then your board gives what it sells.",
+    body: "Waits until the money reaches this wallet. Then your board hands over what it sells.",
     code: {
       wifi: `if (board.wallet.waitForPayment("0.001")) {
   digitalWrite(PIN_DISPENSER, HIGH);
@@ -338,7 +338,7 @@ will not pay twice.`,
       http: `POST /v1/hw/wallet/incoming
 {"amount": "0.001"}
 
-Repeat it every 2 seconds, with the "since" of the
+Repeat it every 2 seconds, with the "since" from the
 last answer, until "paid" is true:
 {"amount": "0.001", "since": "..."}`,
     },
@@ -346,7 +346,7 @@ last answer, until "paid" is true:
   {
     thing: "cash",
     title: "Pay with a token",
-    body: "Use a symbol such as USDC, or the address of any token.",
+    body: "Use a symbol such as USDC, or any token's address.",
     code: {
       wifi: `board.wallet.send(shop, "1.50", "USDC");`,
       cable: `board.send(shop, "1.50", "USDC");`,
@@ -358,7 +358,7 @@ last answer, until "paid" is true:
   {
     thing: "battery",
     title: "Buy from a contract",
-    body: "Any function of any contract. The value, here 0.002, is the ETH to pay with it.",
+    body: "Any function of any contract. The value, here 0.002, is the ETH sent with the call.",
     code: {
       wifi: `auto order = board.wallet.call(store,
   "buy(uint256)", "[7]", "0.002");
@@ -395,7 +395,7 @@ Serial.println(price["result"].as<const char*>());`,
   {
     thing: "ticket",
     title: "Give away an NFT",
-    body: "The collection, the number of the item and who receives it.",
+    body: "The collection, the item number and who receives it.",
     code: {
       wifi: `board.wallet.sendNft(collection, "42", winner);`,
       cable: `board.sendNft(collection, "42", winner);`,
@@ -419,7 +419,7 @@ Serial.println(price["result"].as<const char*>());`,
   {
     thing: "bell",
     title: "Follow orders",
-    body: "What you send from its Orders section, or from your own server, arrives here.",
+    body: "What you send from its Orders tab, or from your own server, arrives here.",
     code: {
       wifi: `void onCommand(const ElectrorexCommand& cmd) {
   bool ok = strcmp(cmd.action, "OPEN") == 0;

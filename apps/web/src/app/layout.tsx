@@ -12,7 +12,7 @@ const ABOUT = "Give your ESP32, ESP8266, Arduino or Raspberry Pi its own wallet 
 const SHARED = {
   title: "Electrorex: a wallet for every microcontroller",
   description: ABOUT,
-  images: [{ url: "/share.jpg", width: 1200, height: 630, alt: "The robot T-Rex of Electrorex in a dark forest, over its name" }],
+  images: [{ url: "/share.jpg", width: 1200, height: 630, alt: "The Electrorex robot T-Rex in a dark forest, above its name" }],
 };
 
 export const metadata: Metadata = {

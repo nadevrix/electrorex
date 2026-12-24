@@ -10,8 +10,8 @@ const PHOTOS = [
   ["/art/slate.webp", "Slate", "Texture dark_rock_02", "https://polyhaven.com/a/dark_rock_02"],
   ["/art/limestone.webp", "Limestone", "Texture marble_rock_02", "https://polyhaven.com/a/marble_rock_02"],
   ["/art/strata.webp", "Red earth", "Texture cliff_side", "https://polyhaven.com/a/cliff_side"],
-  ["/art/dinner.webp", "Forest floor of the film", "Texture brown_mud_leaves_01", "https://polyhaven.com/a/brown_mud_leaves_01"],
-  ["/art/dinner.webp", "Rocks of the film", "Texture mossy_rock", "https://polyhaven.com/a/mossy_rock"],
+  ["/art/dinner.webp", "Forest floor in the film", "Texture brown_mud_leaves_01", "https://polyhaven.com/a/brown_mud_leaves_01"],
+  ["/art/dinner.webp", "Rocks in the film", "Texture mossy_rock", "https://polyhaven.com/a/mossy_rock"],
   ["/art/things/wallet-s.webp", "Light on the objects", "HDRI studio_small_09", "https://polyhaven.com/a/studio_small_09"],
 ] as const;
 

@@ -28,14 +28,14 @@ export function ConnectTab({ board, secret, projectKey }: { board: Board; secret
       )}
       {board.has_machine && (
         <Notice>
-          The program of this board is already written, in{" "}
+          This board's code is already written, in{" "}
           <Link href={`/dashboard/board?id=${board.id}&tab=machine`} className="link">
             Machine
           </Link>
-          . Follow these steps to upload it, with that program instead of the example.
+          . Follow these steps to upload it, using that code instead of the example.
         </Notice>
       )}
-      <Panel art="key" title="The key of this board" intro="With these three, a device controls this wallet, and only this one. The secret works like a password: do not show it or publish it.">
+      <Panel art="key" title="This board's key" intro="With these three values, a device controls this wallet, and only this one. The secret works like a password: do not share or publish it.">
         <dl className="grid gap-4">
           {[
             ["Server", gatewayUrl],
@@ -58,18 +58,18 @@ export function ConnectTab({ board, secret, projectKey }: { board: Board; secret
           . The wallet and its money stay the same.
         </p>
       </Panel>
-      <Panel art={boardThing(kind)} title="Connect it" intro="Follow the steps in order. The code already has the data of this board.">
+      <Panel art={boardThing(kind)} title="Connect it" intro="Follow the steps in order. The code already has this board's details filled in.">
         {local && kind !== "RASPBERRY_PI" && kind !== "OTHER" && (
           <div className="mb-6">
             <Notice>
-              This server runs on your computer, and a board cannot reach “localhost”. In the code, change it to the address of your computer
-              on the Wi-Fi, such as http://192.168.1.20:4000.
+              This server runs on your computer, and a board cannot reach “localhost”. In the code, change it to your computer's address
+              on your Wi-Fi network, such as http://192.168.1.20:4000.
             </Notice>
           </div>
         )}
         <ConnectSteps kind={kind} credentials={{ gatewayUrl, route: board.route, secret, projectKey }} />
       </Panel>
-      <Panel art="battery" title="Give it something to do" intro="Copy what you need into your program.">
+      <Panel art="battery" title="Give it something to do" intro="Copy what you need into your code.">
         <Recipes kind={kind} />
       </Panel>
     </div>

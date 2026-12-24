@@ -66,7 +66,7 @@ function Limits({ board, reload }: { board: BoardInProject; reload: () => Promis
         <Field id="limit-spend" label="ETH it can spend in 24 hours" hint="Leave it empty for no limit. It counts ETH only, not tokens.">
           <input id="limit-spend" className="field" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" autoComplete="off" placeholder="No limit" aria-describedby="limit-spend-hint" value={spend} onChange={(e) => setSpend(e.target.value)} />
         </Field>
-        <Field id="limit-tx" label="Actions in 24 hours" hint="Protects you from a program stuck in a loop.">
+        <Field id="limit-tx" label="Actions in 24 hours" hint="Protects you from code stuck in a loop.">
           <input id="limit-tx" className="field" type="number" required min={1} max={1000000} aria-describedby="limit-tx-hint" value={cap} onChange={(e) => setCap(e.target.value)} />
         </Field>
       </div>
@@ -89,7 +89,7 @@ export function SettingsTab({ board, secret, reload }: { board: BoardInProject; 
         <Limits board={board} reload={reload} />
       </Panel>
 
-      <Panel art="key" title="Secret of the board" intro="The board proves who it is with it. If it leaks, replace it: the wallet and its money stay the same, and you upload the code again with the new one. The Connect section has it too, ready to copy.">
+      <Panel art="key" title="Board secret" intro="The board uses it to prove who it is. If it leaks, replace it: the wallet and its money stay the same, and you upload the code again with the new one. The Connect tab has it too, ready to copy.">
         <div className="flex flex-wrap items-start gap-4">
           {visible ? (
             <CopyLine value={secret} what="secret" />
@@ -114,11 +114,11 @@ export function SettingsTab({ board, secret, reload }: { board: BoardInProject; 
       <Panel
         art="power"
         title={board.is_active ? "Pause the board" : "The board is paused"}
-        intro={board.is_active ? "Its wallet stops signing at once. Nothing is lost, and you can turn it on again." : "Its wallet does not sign anything until you turn it on again."}
+        intro={board.is_active ? "Its wallet stops signing at once. Nothing is lost, and you can turn it back on." : "Its wallet does not sign anything until you turn it back on."}
       >
         <ConfirmAction
           trigger={board.is_active ? "Pause it" : "Turn it on"}
-          message={board.is_active ? "The board will not be able to do anything until you turn it on again." : "The board will be able to use its wallet again, within its limits."}
+          message={board.is_active ? "The board will not be able to do anything until you turn it back on." : "The board will be able to use its wallet again, within its limits."}
           confirmLabel={board.is_active ? "Pause it" : "Turn it on"}
           danger={board.is_active}
           onConfirm={async () => {

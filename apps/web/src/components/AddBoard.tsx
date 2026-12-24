@@ -45,14 +45,14 @@ export function AddBoard({ projects }: { projects: ProjectSummary[] }) {
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <Field id="board-name" label="Name of the board" hint="Whatever helps you recognize it.">
+      <Field id="board-name" label="Board name" hint="Anything that helps you recognize it.">
         <input
           id="board-name"
           className="field"
           required
           maxLength={64}
           autoComplete="off"
-          placeholder="Kiosk at the entrance"
+          placeholder="Entrance kiosk"
           aria-describedby="board-name-hint"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -79,7 +79,7 @@ export function AddBoard({ projects }: { projects: ProjectSummary[] }) {
       </fieldset>
 
       {projects.length > 0 && (
-        <Field id="board-project" label="Project" hint="A box for the boards that belong together.">
+        <Field id="board-project" label="Project" hint="A group of boards that belong together.">
           <select id="board-project" className="field" value={project} aria-describedby="board-project-hint" onChange={(e) => setProject(e.target.value)}>
             {projects.map((p) => (
               <option key={p.slug} value={p.slug}>
@@ -91,7 +91,7 @@ export function AddBoard({ projects }: { projects: ProjectSummary[] }) {
         </Field>
       )}
       {projects.length > 0 && project === NEW_PROJECT && (
-        <Field id="project-name" label="Name of the project">
+        <Field id="project-name" label="Project name">
           <input id="project-name" className="field" required maxLength={64} autoComplete="off" value={projectName} onChange={(e) => setProjectName(e.target.value)} />
         </Field>
       )}

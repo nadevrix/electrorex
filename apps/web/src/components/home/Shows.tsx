@@ -14,7 +14,7 @@ const ACTIONS: ReadonlyArray<Scene & { title: string; body: string }> = [
   { from: "wallet", moves: "coin", to: "esp32", then: "barrier", alt: "Another wallet sends a coin to a board, and the barrier next to the board opens", title: "Get paid", body: "The money arrives and the gate opens, or the machine delivers." },
   { moves: "coin", to: "shop", back: "battery", alt: "A board sends a coin to a vending machine and gets a battery", title: "Buy and sell", body: "In the shops and markets already on Arbitrum." },
   { moves: "ticket", to: "dino", after: 1000, alt: "A board sends ticket number 42 to a robot dinosaur", title: "Hand out NFTs", body: "Someone won, or showed up: the ticket goes to their wallet." },
-  { from: "coinbox", moves: "coin", to: "blocks", alt: "A real coin drops into a slot and a payment leaves for Arbitrum", title: "Use any contract", body: "A sensor changes, and it calls the contract of your app." },
+  { from: "coinbox", moves: "coin", to: "blocks", alt: "A real coin drops into a slot and a payment leaves for Arbitrum", title: "Use any contract", body: "A sensor changes, and it calls your app's contract." },
   { moves: "letter", to: "padlock", after: 950, alt: "A board sends a signed letter and a padlock opens", title: "Sign", body: "Proof that the message came from this board." },
 ];
 

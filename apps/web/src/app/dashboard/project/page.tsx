@@ -97,7 +97,7 @@ function Contracts({ project, reload }: { project: Project; reload: () => Promis
       try {
         parsed = JSON.parse(abi);
       } catch {
-        throw new Error("The ABI is not valid JSON. Copy it complete, from [ to ].");
+        throw new Error("The ABI is not valid JSON. Copy all of it, from [ to ].");
       }
       await apiFetch(path, {
         method: "POST",
@@ -115,7 +115,7 @@ function Contracts({ project, reload }: { project: Project; reload: () => Promis
   return (
     <div className="space-y-6">
       <Notice>
-        Optional. A wallet does not need a contract, and your boards can already use any of them. Approve some here only if you want a board to
+        Optional. A wallet does not need a contract, and your boards can already use any contract. Approve some here only if you want a board to
         use those and nothing else.
       </Notice>
       {project.contracts.length > 0 && (
@@ -127,13 +127,13 @@ function Contracts({ project, reload }: { project: Project; reload: () => Promis
                   <h3 className="font-bold">{c.name}</h3>
                   <code className="text-[0.85rem]">{c.contract_address}</code>
                   <p className="mt-0.5 text-[0.95rem] text-ink-soft">
-                    {c.allowed_functions.length ? `Only ${c.allowed_functions.join(", ")}` : "All its functions"}
+                    {c.allowed_functions.length ? `Only ${c.allowed_functions.join(", ")}` : "All of its functions"}
                   </p>
                 </div>
                 <ConfirmAction
                   trigger="Remove"
-                  message={`Boards limited to approved contracts will not be able to use ${c.name} any more.`}
-                  confirmLabel="Stop approving it"
+                  message={`Boards limited to approved contracts will no longer be able to use ${c.name}.`}
+                  confirmLabel="Remove approval"
                   onConfirm={async () => {
                     await apiFetch(`${path}/${c.id}`, { method: "DELETE" });
                     await reload();
@@ -157,7 +157,7 @@ function Contracts({ project, reload }: { project: Project; reload: () => Promis
           <Field id="c-functions" label="Functions it can use (optional)" hint="Separate them with commas. Leave it empty to allow them all.">
             <input id="c-functions" className="field font-mono text-sm" spellCheck={false} autoComplete="off" placeholder="buy, approve" aria-describedby="c-functions-hint" value={functions} onChange={(e) => setFunctions(e.target.value)} />
           </Field>
-          <Field id="c-abi" label="ABI" hint="The list of functions of the contract, in JSON. You find it in the Contract tab of its page on Arbiscan.">
+          <Field id="c-abi" label="ABI" hint="The contract's list of functions, in JSON. You can find it in the Contract tab of its Arbiscan page.">
             <textarea id="c-abi" className="field" rows={5} required spellCheck={false} placeholder="[ … ]" aria-describedby="c-abi-hint" value={abi} onChange={(e) => setAbi(e.target.value)} />
           </Field>
           {error && <Notice tone="bad">{error}</Notice>}
@@ -196,8 +196,8 @@ function ApiKeys({ slug }: { slug: string }) {
     <div className="space-y-6">
       <Panel
         art="tray"
-        title="One call makes a board and its wallet"
-        intro="For when they are many: your own program creates them, and each one comes back with its wallet ready."
+        title="One call creates a board and its wallet"
+        intro="For when you have many: your own program creates them, and each one comes back with its wallet ready."
       >
         <CodeBlock
           file="1. Your program asks"
@@ -211,14 +211,14 @@ function ApiKeys({ slug }: { slug: string }) {
           />
         </div>
         <p className="mt-4 max-w-2xl leading-relaxed text-ink-soft">
-          3. Write that route and that secret into the board, and it can use its wallet. Keep the secret when it arrives: a key cannot ask for it
-          again, only you can see it here.
+          3. Write that route and secret into the board, and it can use its wallet. Save the secret when it arrives: a key cannot ask for it
+          again. Only you can see it here.
         </p>
       </Panel>
       <Panel
         art="key"
         title="Create a key"
-        intro="Your program proves with it that it is yours. A key can create boards, send them orders and read what they do. It cannot move money, raise limits or see the secrets of the boards you already have."
+        intro="Your program uses it to prove it is yours. A key can create boards, send them orders and read what they do. It cannot move money, raise limits or see the secrets of boards you already have."
       >
         <form onSubmit={submit} className="flex flex-wrap items-end gap-4">
           <div className="min-w-0 flex-1 basis-64">
@@ -237,7 +237,7 @@ function ApiKeys({ slug }: { slug: string }) {
         )}
         {created && (
           <div className="mt-5 space-y-3">
-            <Notice tone="good">Copy it now: it is not shown again.</Notice>
+            <Notice tone="good">Copy it now: it will not be shown again.</Notice>
             <CopyLine value={created} what="API key" />
           </div>
         )}
@@ -256,7 +256,7 @@ function ApiKeys({ slug }: { slug: string }) {
                 </div>
                 <ConfirmAction
                   trigger="Revoke"
-                  message={`Whatever uses ${k.name} stops working at once.`}
+                  message={`Anything that uses ${k.name} stops working at once.`}
                   confirmLabel="Revoke it"
                   onConfirm={async () => {
                     await apiFetch(`${path}/${k.id}`, { method: "DELETE" });
@@ -299,7 +299,7 @@ function Webhooks({ slug }: { slug: string }) {
       <Panel art="bell" title="Get notified" intro="We call your server when an action is confirmed or fails, and when a board answers an order.">
         <form onSubmit={submit} className="flex flex-wrap items-end gap-4">
           <div className="min-w-0 flex-1 basis-72">
-            <Field id="hook-url" label="Address of your server">
+            <Field id="hook-url" label="Your server's address">
               <input id="hook-url" className="field font-mono text-sm" type="url" required placeholder="https://example.com/electrorex" value={url} onChange={(e) => setUrl(e.target.value)} />
             </Field>
           </div>
@@ -315,7 +315,7 @@ function Webhooks({ slug }: { slug: string }) {
         {secret && (
           <div className="mt-5 space-y-3">
             <Notice tone="good">
-              Copy this secret now: it is not shown again. With it you check the X-Electrorex-Signature header, to know the call came from us.
+              Copy this secret now: it will not be shown again. Use it to check the X-Electrorex-Signature header, so you know the call came from us.
             </Notice>
             <CopyLine value={secret} what="webhook secret" />
           </div>
@@ -330,7 +330,7 @@ function Webhooks({ slug }: { slug: string }) {
                 <code className="min-w-0 text-[0.9rem]">{w.url}</code>
                 <ConfirmAction
                   trigger="Remove"
-                  message="We stop calling this address."
+                  message="We will stop calling this address."
                   confirmLabel="Remove it"
                   onConfirm={async () => {
                     await apiFetch(`${path}/${w.id}`, { method: "DELETE" });
@@ -343,7 +343,7 @@ function Webhooks({ slug }: { slug: string }) {
         </Panel>
       )}
       {data && data.logs.length > 0 && (
-        <Panel title="Last calls">
+        <Panel title="Recent calls">
           <ul className="divide-y divide-stone-line">
             {data.logs.map((l) => (
               <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
@@ -370,7 +370,7 @@ function Bridge({ project, reload }: { project: Project; reload: () => Promise<v
     <Panel
       art="usb"
       title="Key for the USB bridge"
-      intro="Boards without internet, such as an Arduino Uno, speak through a computer. That computer uses this key, which is valid for every board of the project. Each board's Connect section has the command ready to copy."
+      intro="Boards without internet, such as an Arduino Uno, talk through a computer. That computer uses this key, which works for every board in the project. Each board's Connect tab has the command ready to copy."
     >
       <div className="flex flex-wrap items-start gap-4">
         {visible && project.serverKey ? (
@@ -382,7 +382,7 @@ function Bridge({ project, reload }: { project: Project; reload: () => Promise<v
         )}
         <ConfirmAction
           trigger="Replace the key"
-          message="The bridges of this project disconnect until you start them with the new key."
+          message="This project's bridges disconnect until you restart them with the new key."
           confirmLabel="Replace it"
           onConfirm={async () => {
             await apiFetch(`/v1/servers/${project.server.slug}/rotate-key`, { method: "POST" });
@@ -407,9 +407,9 @@ function ProjectView({ slug }: { slug: string }) {
         </Link>
       </p>
       <PageHead title={data.server.name} art="tray">
-        A project is a box for the boards that belong together.
+        A project is a group of boards that belong together.
       </PageHead>
-      <Tabs label={`Sections of ${data.server.name}`} tabs={TABS} current={tab} onChange={setTab} />
+      <Tabs label={`${data.server.name} sections`} tabs={TABS} current={tab} onChange={setTab} />
       {tab === "boards" && <Boards boards={data.devices} />}
       {tab === "contracts" && <Contracts project={data} reload={reload} />}
       {tab === "keys" && <ApiKeys slug={slug} />}
@@ -421,7 +421,7 @@ function ProjectView({ slug }: { slug: string }) {
 
 function OpenProject() {
   const slug = useSearchParams().get("slug") ?? "";
-  return slug ? <ProjectView key={slug} slug={encodeURIComponent(slug)} /> : <Notice tone="bad">This address does not say which project to open.</Notice>;
+  return slug ? <ProjectView key={slug} slug={encodeURIComponent(slug)} /> : <Notice tone="bad">This link does not say which project to open.</Notice>;
 }
 
 export default function ProjectPage() {

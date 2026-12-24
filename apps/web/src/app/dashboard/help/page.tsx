@@ -19,14 +19,14 @@ const TOPICS: Array<[ThingName, string, ReactNode]> = [
       , follow its Connect steps, and load its wallet with a little test ETH. After that, one line of code is enough to pay for something.
     </>,
   ],
-  ["key", "Who keeps the key of the wallet?", "We do, encrypted. The board only has a secret that proves who it is. If you lose the board, you replace the secret and the money stays where it was."],
+  ["key", "Who keeps the wallet's key?", "We do, encrypted. The board only has a secret that proves who it is. If you lose the board, replace the secret and the money stays where it is."],
   [
     "wallet",
     "Does a wallet need a contract?",
-    "No. A wallet is a key and an address, and it can receive and send from the first second. Contracts belong to others: a shop, a token, a game. Your board only uses them, like any customer.",
+    "No. A wallet is a key and an address, and it can receive and send from the very first second. Contracts belong to other people: a shop, a token, a game. Your board just uses them, like any customer.",
   ],
   ["coin", "Who pays the network fees?", "We do. What the board buys or sends comes out of its own balance, so load it first."],
-  ["cash", "How do I take the money out?", "Open the board and use Send in its Wallet section. You can move everything whenever you want, and the limits of the board do not apply to you."],
+  ["cash", "How do I take the money out?", "Open the board and use Send in its Wallet tab. You can move everything whenever you want, and the board's limits do not apply to you."],
   [
     "power",
     "What if someone steals the board?",
@@ -35,27 +35,27 @@ const TOPICS: Array<[ThingName, string, ReactNode]> = [
   ["meter", "Does the daily limit cover tokens?", "Not yet: it counts ETH only. If the board holds valuable tokens, limit it to approved contracts in its Settings."],
   [
     "usb",
-    "The board does not connect",
-    "Open the Serial Monitor at 115200 baud: the sketch from Connect writes there what went wrong. The usual causes are the Wi-Fi password, a secret that was replaced, or a 5 GHz network, which most boards cannot use.",
+    "The board will not connect",
+    "Open the Serial Monitor at 115200 baud: the sketch from Connect prints what went wrong there. The usual causes are the Wi-Fi password, a secret that was replaced, or a 5 GHz network, which most boards cannot use.",
   ],
   [
     "arduino",
     "My board has no internet",
-    "An Arduino Uno, Nano or Mega can have a wallet too. Join it to a small Wi-Fi module, or plug it into a computer by USB: its Connect section has both ways, with the code and the wires.",
+    "An Arduino Uno, Nano or Mega can have a wallet too. Wire it to a small Wi-Fi module, or plug it into a computer over USB: its Connect tab has both options, with the code and the wiring.",
   ],
   [
     "server",
     "My device is not on the list",
     "If it can send a web request, it can have a wallet: a server, a PLC, a phone, another microcontroller. Choose “Any other device or server” when you add it, and Connect gives you the messages to send.",
   ],
-  ["contract", "It says “The action would fail”", "We try every action before sending it, and the store or token refused this one. The rest of the message says why: sold out, wrong price, not the owner."],
-  ["tray", "What is a project?", "A box for the boards that belong together. We make the first one for you, and one is enough for most people."],
+  ["contract", "It says “The action would fail”", "We test every action before sending it, and the shop or token rejected this one. The rest of the message says why: sold out, wrong price, not the owner."],
+  ["tray", "What is a project?", "A group of boards that belong together. We create the first one for you, and one is enough for most people."],
   [
     "esp8266",
     "I have hundreds of boards",
-    "Open the project and choose Create with code: your own program makes each board and its wallet with one call.",
+    "Open the project and choose Create with code: your own program creates each board and its wallet with one call.",
   ],
-  ["blocks", "Is the money real?", "Not on Testnet, the network marked at the top. Test ETH is free and worth nothing, so you can make mistakes. Mainnet, with real money, is marked “Soon” until it opens."],
+  ["blocks", "Is the money real?", "Not on Testnet, the network selected at the top. Test ETH is free and worth nothing, so mistakes cost you nothing. Mainnet, with real money, is marked “Soon” until it opens."],
 ];
 
 export default function HelpPage() {

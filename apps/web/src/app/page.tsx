@@ -113,14 +113,14 @@ export default function HomePage() {
             <div className="relative mx-auto w-full max-w-[40rem]">
               <div className="amber-breath absolute inset-[-18%] bg-[radial-gradient(closest-side,rgb(240_130_20/0.5),transparent)]" aria-hidden="true" />
               <div className="floats relative">
-                <img src="/art/amber-key.webp" alt="The key of a wallet kept inside a drop of amber" width={1000} height={833} loading="lazy" className="w-full" />
+                <img src="/art/amber-key.webp" alt="A wallet key kept inside a drop of amber" width={1000} height={833} loading="lazy" className="w-full" />
               </div>
             </div>
             <Reveal className="relative">
               <h2 className={`display bone glint ${TITLE}`}>We keep the key safe</h2>
               <p className="mt-5 max-w-lg text-lg leading-relaxed text-bone">
-                Amber has kept creatures intact for millions of years. Here it keeps the key of the wallet: encrypted, with us,
-                never inside the board. If you lose the board, pause it and take your money out.
+                Amber has kept creatures intact for millions of years. Here it keeps the wallet's key: encrypted, with us,
+                never on the board. If you lose the board, pause it and take your money out.
               </p>
               <Link href="/register" className="btn btn-amber btn-shine mt-8 px-6 text-base">
                 Create a wallet <ArrowRight className="h-5 w-5" aria-hidden="true" />

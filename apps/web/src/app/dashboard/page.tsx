@@ -14,9 +14,9 @@ import type { BoardInProject, ProjectSummary } from "@/lib/types";
 
 const firstSteps = (testnet: boolean): JourneyStep[] => [
   { thing: "wallet", title: "Say what it does", body: "Its wallet is created with it." },
-  { thing: "esp32", title: "Connect the board", body: "Copy the code we prepare." },
+  { thing: "esp32", title: "Connect the board", body: "Copy the code we prepare for you." },
   { thing: "coin", title: "Load it", body: testnet ? "With free test money." : "Send ETH to its address." },
-  { thing: "battery", title: "Make it buy", body: "From one line of code." },
+  { thing: "battery", title: "Make it buy", body: "With one line of code." },
 ];
 
 export default function BoardsPage() {

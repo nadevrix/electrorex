@@ -44,14 +44,14 @@ function BoardJourney({ board }: { board: BoardInProject }) {
   return (
     <div className="mb-6">
       <Journey
-        label={`First steps of ${board.name}`}
+        label={`First steps for ${board.name}`}
         steps={[
           { thing: "wallet", title: "Its wallet is ready", body: "Nothing else to create.", done: true },
-          { thing: boardThing(board.chip_type), title: "Connect it", body: board.has_machine ? "Its program is ready to upload." : "Copy its code and upload it.", done: Boolean(board.last_seen_at), href: `${page}&tab=connect` },
+          { thing: boardThing(board.chip_type), title: "Connect it", body: board.has_machine ? "Its code is ready to upload." : "Copy its code and upload it.", done: Boolean(board.last_seen_at), href: `${page}&tab=connect` },
           { thing: "coin", title: "Load it", body: isTestnet(board.chain) ? "Send test ETH to its address." : "Send ETH to its address.", done: !isEmpty(wallet), href: `${page}&tab=wallet` },
           board.has_machine
             ? { thing: "blocks", title: "Watch it work", body: "Here, or on the real board.", href: `${page}&tab=machine` }
-            : { thing: "battery", title: "Make it buy", body: "Copy an example, below its code.", href: `${page}&tab=connect` },
+            : { thing: "battery", title: "Make it buy", body: "Copy an example below its code.", href: `${page}&tab=connect` },
         ]}
       />
     </div>
@@ -86,7 +86,7 @@ function BoardDetailView({ id }: { id: string }) {
         </div>
       )}
       {board.is_active && !events.some((e) => !e.by_owner) && <BoardJourney board={board} />}
-      <Tabs label={`Sections of ${board.name}`} tabs={TABS} current={tab} onChange={setTab} />
+      <Tabs label={`${board.name} sections`} tabs={TABS} current={tab} onChange={setTab} />
       {tab === "wallet" && <WalletTab board={board} activity={events} reload={reload} />}
       {tab === "machine" && <MachineTab board={board} secret={deviceSecret} onConnect={() => setTab("connect")} />}
       {tab === "connect" && <ConnectTab board={board} secret={deviceSecret} projectKey={serverKey} />}
@@ -99,7 +99,7 @@ function BoardDetailView({ id }: { id: string }) {
 /** The board is in the address (?id=…): the whole site is made of plain files, one per screen. */
 function OpenBoard() {
   const id = useSearchParams().get("id") ?? "";
-  return id ? <BoardDetailView key={id} id={encodeURIComponent(id)} /> : <Notice tone="bad">This address does not say which board to open.</Notice>;
+  return id ? <BoardDetailView key={id} id={encodeURIComponent(id)} /> : <Notice tone="bad">This link does not say which board to open.</Notice>;
 }
 
 export default function BoardPage() {

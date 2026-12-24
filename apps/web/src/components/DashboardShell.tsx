@@ -70,7 +70,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           {!loaded
             ? null
             : !network.live
-            ? `This server is not connected to ${network.name} yet: you can prepare your boards, but nothing is sent.`
+            ? `This server is not connected to ${network.name} yet: you can set up your boards, but nothing will be sent.`
             : network.testnet
             ? `Test network (${network.name}): everything works, but the money is not real.`
             : `${network.name}: the money is real.`}

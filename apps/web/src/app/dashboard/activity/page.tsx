@@ -56,7 +56,7 @@ function Results({ route, status, boards }: { route: string; status: string; boa
   const query = new URLSearchParams({ limit: String(limit), ...(route ? { route } : {}), ...(status ? { status } : {}) });
   const { data, error, reload } = useLoad(() => apiFetch<{ events: ActivityRecord[] }>(`/v1/events?${query}`), 8000);
 
-  if (!data) return error ? <Notice tone="bad">{error}</Notice> : <Loading what="the activity" />;
+  if (!data) return error ? <Notice tone="bad">{error}</Notice> : <Loading what="activity" />;
   return (
     <Panel>
       <ActivityList

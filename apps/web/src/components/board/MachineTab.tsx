@@ -14,7 +14,7 @@ import { useAction, useLoad } from "@/lib/hooks";
 import type { EarlierMachine, Machine, MachineView } from "@/lib/machine";
 import type { Board } from "@/lib/types";
 
-const FIELD = { to: "Address of", contract: "Contract of", collection: "NFT contract of" } as const;
+const FIELD = { to: "Address for", contract: "Contract for", collection: "NFT contract for" } as const;
 
 /** The addresses that only the person knows. */
 function Missing({ view, onSave }: { view: MachineView; onSave: (machine: Machine) => Promise<void> }) {
@@ -32,7 +32,7 @@ function Missing({ view, onSave }: { view: MachineView; onSave: (machine: Machin
     void run(() => onSave(machine));
   }
   return (
-    <Panel art="wallet" title="Who does it pay?" intro="Write the addresses, and they go into the program. Without them it pays nobody.">
+    <Panel art="wallet" title="Who does it pay?" intro="Enter the addresses and they go into the code. Without them it pays no one.">
       <form onSubmit={submit} className="space-y-4">
         {asked.map(([key, m]) => (
           <Field key={key} id={`missing-${key}`} label={`${FIELD[m.field]} ${m.who}`}>
@@ -41,7 +41,7 @@ function Missing({ view, onSave }: { view: MachineView; onSave: (machine: Machin
               className="field font-mono"
               placeholder="0x…"
               pattern="\s*0x[0-9a-fA-F]{40}\s*"
-              title="0x and 40 characters more"
+              title="0x followed by 40 characters"
               autoComplete="off"
               spellCheck={false}
               value={values[key] ?? ""}
@@ -51,7 +51,7 @@ function Missing({ view, onSave }: { view: MachineView; onSave: (machine: Machin
         ))}
         {error && <Notice tone="bad">{error}</Notice>}
         <button type="submit" className="btn btn-amber" disabled={busy || !Object.values(values).some((v) => v.trim())}>
-          {busy ? "Saving…" : "Put them in the program"}
+          {busy ? "Saving…" : "Add them to the code"}
         </button>
       </form>
     </Panel>
@@ -63,7 +63,7 @@ function Earlier({ machines, onBack }: { machines: EarlierMachine[]; onBack: (ma
   const [open, setOpen] = useState<string | null>(null);
   const { busy, error, run } = useAction();
   return (
-    <Panel title="Go back to an earlier one" intro="Everything this board did before stays here. Look at it first: nothing changes until you choose it.">
+    <Panel title="Go back to an earlier machine" intro="Every machine this board ran before is kept here. Look first: nothing changes until you choose one.">
       <ul className="space-y-4">
         {machines.map((v) => (
           <li key={v.id} className="min-w-0 rounded-xl border border-stone-line bg-[#fbf9ef] p-4">
@@ -151,9 +151,9 @@ export function MachineTab({ board, secret, onConnect }: { board: Board; secret:
   if (!data) return error ? <Notice tone="bad">{error}</Notice> : <Loading what="its machine" />;
   if (!view) {
     return board.chip_type === "OTHER" ? (
-      <Notice>Machines are made for the ESP32, the ESP8266, the Arduino and the Raspberry Pi. This board works with the code of the Connect tab.</Notice>
+      <Notice>Machines are available for ESP32, ESP8266, Arduino and Raspberry Pi. This board works with the code in the Connect tab.</Notice>
     ) : (
-      <Panel title={`What should ${board.name} do?`} intro="Choose one to start. You see it working before you buy anything, and you can change everything later.">
+      <Panel title={`What should ${board.name} do?`} intro="Choose one to start. You can watch it work before you buy anything, and you can change everything later.">
         <MachineIdeas onPick={save} />
       </Panel>
     );
@@ -162,9 +162,9 @@ export function MachineTab({ board, secret, onConnect }: { board: Board; secret:
   const { program } = view;
   return (
     <div ref={top} className="scroll-mt-6 space-y-6">
-      {backTo === view.machine.title && <Notice tone="good">This board is “{backTo}” again. If you already have it built, upload its program again too.</Notice>}
+      {backTo === view.machine.title && <Notice tone="good">This board is “{backTo}” again. If you have already built it, upload its code again too.</Notice>}
       <MachineStage view={view} board={{ route: board.route, secret, address: board.device_wallet, network: networkName(board.chain) }} />
-      <p className="text-ink-soft">This shows the rules, not the chip: with a real board, check the wires before you turn it on.</p>
+      <p className="text-ink-soft">This simulates the rules, not the chip: on a real board, check the wiring before you power it on.</p>
       <Panel title="What it does">
         <Rules rules={view.rules} />
         {available && (
@@ -175,10 +175,10 @@ export function MachineTab({ board, secret, onConnect }: { board: Board; secret:
       </Panel>
       {data.earlier.length > 0 && <Earlier machines={data.earlier} onBack={goBack} />}
       {view.missing.length > 0 && <Missing key={JSON.stringify(view.missing)} view={view} onSave={save} />}
-      <Panel art="usb" title="Connect the parts" intro="What to buy, and where each wire goes. The colours are the ones of the scene.">
+      <Panel art="usb" title="Connect the parts" intro="What to buy, and where each wire goes. The colors match the scene above.">
         <Wires parts={view.parts} />
       </Panel>
-      <Panel art="key" title="Its program" intro="It has the key of this board inside, so do not publish it. The marked words are yours to change.">
+      <Panel art="key" title="Its code" intro="It contains this board's key, so do not publish it. The highlighted words are yours to change.">
         <CodeBlock code={code} file={program.file} replace={program.replace} />
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" className="btn btn-amber" onClick={() => download(program.file, code)}>
@@ -188,7 +188,7 @@ export function MachineTab({ board, secret, onConnect }: { board: Board; secret:
             How to upload it
           </button>
         </div>
-        {board.chip_type === "ARDUINO" && <p className="mt-4 leading-relaxed text-ink-soft">An Arduino talks to Arbitrum through a Wi-Fi module, and that one has the key: its program is in the Connect tab.</p>}
+        {board.chip_type === "ARDUINO" && <p className="mt-4 leading-relaxed text-ink-soft">An Arduino reaches Arbitrum through a Wi-Fi module, and the module holds the key: its code is in the Connect tab.</p>}
       </Panel>
     </div>
   );

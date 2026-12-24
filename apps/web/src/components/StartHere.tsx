@@ -21,7 +21,7 @@ export function StartHere({ projects }: { projects: ProjectSummary[] }) {
   }
   return (
     <div className="space-y-6">
-      <Panel title="What do you want your board to do?" intro={available ? "Say it in your own words, or start from one of these. You see it working before you buy anything." : "Start from one of these. You see it working before you buy anything."}>
+      <Panel title="What do you want your board to do?" intro={available ? "Say it in your own words, or start from one of these. You can watch it work before you buy anything." : "Start from one of these. You can watch it work before you buy anything."}>
         {available && (
           <form onSubmit={submit} className="mb-6 flex flex-wrap items-center gap-3">
             <img src="/art/rex-face.webp" alt="" width={192} height={192} className="h-16 w-16 flex-none" />
@@ -36,7 +36,7 @@ export function StartHere({ projects }: { projects: ProjectSummary[] }) {
         )}
         <MachineIdeas button="Create this board" onPick={async (machine) => router.push(`/dashboard/board?id=${await createWithMachine(machine)}&tab=machine`)} />
       </Panel>
-      <Panel art="wallet" title="Or only its wallet" intro="For a board that you program yourself, with our library." className="max-w-3xl">
+      <Panel art="wallet" title="Or just its wallet" intro="For a board you program yourself, with our library." className="max-w-3xl">
         <AddBoard projects={projects} />
       </Panel>
     </div>

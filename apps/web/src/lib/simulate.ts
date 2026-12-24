@@ -164,7 +164,7 @@ export class Simulation {
     if (when.event === "paid") {
       if (this.real) {
         const wanted = (this.charging = { amount: when.amount, token: coin(when.token) });
-        this.say(`Waiting for ${when.amount} ${coin(when.token)}: send it to the address of this wallet`, "event");
+        this.say(`Waiting for ${when.amount} ${coin(when.token)}: send it to this wallet's address`, "event");
         const paid = await this.real.waitForPayment(when.amount, when.token, () => this.closed || this.charging !== wanted).catch((err: Error) => (this.say(err.message, "bad"), false));
         if (this.charging === wanted) this.charging = null;
         this.emit();
@@ -196,7 +196,7 @@ export class Simulation {
         await sleep(0.45);
         this.scene()?.set(s.part, true);
         const shown = Math.min(s.seconds ?? 0, LONGEST);
-        this.say(`${this.label(s.part)}: on${s.seconds ? ` for ${s.seconds} s${shown < s.seconds ? `, shown in ${LONGEST}` : ""}` : ""}`, "step");
+        this.say(`${this.label(s.part)}: on${s.seconds ? ` for ${s.seconds} s${shown < s.seconds ? `, shown as ${LONGEST} s` : ""}` : ""}`, "step");
         if (s.seconds) {
           await sleep(shown);
           this.scene()?.set(s.part, false);
@@ -217,27 +217,27 @@ export class Simulation {
       case "call_contract": {
         const token = s.do === "pay" ? coin(s.token) : "ETH", cost = Number((s.do === "pay" ? s.amount : s.value) ?? 0);
         const has = this.balance[token] ?? 0, to: Place = `payee:${s.who}`;
-        if (this.real) return this.forReal(s, cost ? "coin" : "letter", "wallet", to, s.do === "pay" ? `The board paid ${s.amount} ${token} to ${s.who}` : `The board called ${s.function.split("(")[0]} of ${s.who}${cost ? ` with ${s.value} ETH` : ""}`);
+        if (this.real) return this.forReal(s, cost ? "coin" : "letter", "wallet", to, s.do === "pay" ? `The board paid ${s.amount} ${token} to ${s.who}` : `The board called ${s.function.split("(")[0]} on ${s.who}${cost ? ` with ${s.value} ETH` : ""}`);
         if (cost > has) {
-          this.say(`Not enough ${token} in its wallet: ${s.who} is not paid, and the rest is not done`, "bad");
+          this.say(`Not enough ${token} in its wallet: ${s.who} is not paid, and the remaining steps are skipped`, "bad");
           return false;
         }
         await scene?.fly(cost ? "coin" : "letter", "wallet", to);
         this.scene()?.hit(to);
         this.balance[token] = has - cost;
-        this.say(s.do === "pay" ? `The board pays ${s.amount} ${token} to ${s.who}` : `The board calls ${s.function.split("(")[0]} of ${s.who}${cost ? ` with ${s.value} ETH` : ""}`, "money");
+        this.say(s.do === "pay" ? `The board pays ${s.amount} ${token} to ${s.who}` : `The board calls ${s.function.split("(")[0]} on ${s.who}${cost ? ` with ${s.value} ETH` : ""}`, "money");
         await sleep(0.4);
         return true;
       }
       case "give_nft":
-        if (this.real) return this.forReal(s, "ticket", "wallet", "customer", `The board gave the NFT ${s.token_id} of ${s.who}`);
+        if (this.real) return this.forReal(s, "ticket", "wallet", "customer", `The board gave NFT ${s.token_id} from ${s.who}`);
         await scene?.fly("ticket", "wallet", "customer");
         this.scene()?.hit("customer");
-        this.say(`The board gives the NFT ${s.token_id} of ${s.who}`, "money");
+        this.say(`The board gives NFT ${s.token_id} from ${s.who}`, "money");
         return true;
       case "record": {
         const unit = this.view.parts.find((p) => p.id === s.part)?.unit ?? "", value = amountText(this.readings[s.part ?? ""] ?? 0);
-        const text = s.part ? `Written on Arbitrum: ${this.label(s.part)}, ${value} ${unit}` : `Written on Arbitrum: ${s.what}`;
+        const text = s.part ? `Recorded on Arbitrum: ${this.label(s.part)}, ${value} ${unit}` : `Recorded on Arbitrum: ${s.what}`;
         if (this.real) return this.forReal(s, "letter", "board", "chain", text, s.part ? { value, unit } : undefined);
         await scene?.fly("letter", "board", "chain");
         this.scene()?.hit("chain", 1.6);
@@ -258,7 +258,7 @@ export class Simulation {
       await this.refresh();
       return true;
     } catch (err) {
-      this.say(`${(err as Error).message}. The rest is not done`.replace(/\.\. /, ". "), "bad");
+      this.say(`${(err as Error).message}. The remaining steps are skipped`.replace(/\.\. /, ". "), "bad");
       return false;
     }
   }

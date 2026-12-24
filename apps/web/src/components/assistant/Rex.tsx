@@ -153,7 +153,7 @@ export function RexProvider({ children }: { children: ReactNode }) {
           <div ref={list} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4" aria-live="polite">
             {messages.length === 0 && !waiting && (
               <p className="text-[1.05rem] leading-relaxed">
-                {board ? "Ask me about this board, or tell me what it should do." : "Tell me what you want to build. I choose the parts, connect the wires and write the program."}
+                {board ? "Ask me about this board, or tell me what it should do." : "Tell me what you want to build. I will choose the parts, work out the wiring and write the code."}
               </p>
             )}
             {messages.map((m) => (
@@ -174,7 +174,7 @@ export function RexProvider({ children }: { children: ReactNode }) {
                   {waiting}
                 </p>
                 <p className="rex-says text-ink-soft">
-                  <span className="rex-dots">{slow ? "This takes longer than usual, but your question is in line" : "Rex is thinking"}</span>
+                  <span className="rex-dots">{slow ? "This is taking longer than usual, but your question is in line" : "Rex is thinking"}</span>
                 </p>
               </>
             )}
@@ -194,7 +194,7 @@ export function RexProvider({ children }: { children: ReactNode }) {
 
           <form onSubmit={submit} className="border-t border-stone-line p-3">
             <label htmlFor="rex-message" className="sr-only">
-              Message for Rex
+              Message to Rex
             </label>
             <div className="flex items-end gap-2">
               <textarea

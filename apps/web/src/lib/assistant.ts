@@ -68,24 +68,24 @@ export function wording(p: Proposal): { title: string; lines: string[]; button: 
     case "machine":
       return p.board
         ? { title: p.machine.title, lines: [`It replaces what ${p.board.name} does now.`], button: `Put it on ${p.board.name}`, done: "Ready" }
-        : { title: p.machine.title, lines: ["A new board, with its own wallet and its program ready."], button: "Create this board", done: "Board created" };
+        : { title: p.machine.title, lines: ["A new board, with its own wallet and its code ready."], button: "Create this board", done: "Board created" };
     case "limits":
       return {
-        title: `Limits of ${p.board.name}`,
+        title: `Limits for ${p.board.name}`,
         lines: [
-          p.dailySpendLimit === null ? "It may spend without a limit." : p.dailySpendLimit !== undefined ? `It may spend up to ${p.dailySpendLimit} ETH in 24 hours.` : "",
+          p.dailySpendLimit === null ? "It can spend with no limit." : p.dailySpendLimit !== undefined ? `It can spend up to ${p.dailySpendLimit} ETH in 24 hours.` : "",
           p.maxDailyTx !== undefined ? `At most ${p.maxDailyTx} payments and calls a day.` : "",
-          p.walletAccess === "LINKED_ONLY" ? "It may use only the contracts you approved." : p.walletAccess === "OPEN" ? "It may use any contract." : "",
+          p.walletAccess === "LINKED_ONLY" ? "It can use only the contracts you approved." : p.walletAccess === "OPEN" ? "It can use any contract." : "",
         ].filter(Boolean),
         button: "Change the limits",
         done: "Limits changed",
       };
     case "pause":
       return p.paused
-        ? { title: `Pause ${p.board.name}`, lines: ["Its wallet does nothing until you start it again."], button: "Pause it", done: "Paused" }
-        : { title: `Start ${p.board.name} again`, lines: ["Its wallet works again."], button: "Start it", done: "Working again" };
+        ? { title: `Pause ${p.board.name}`, lines: ["Its wallet does nothing until you turn it back on."], button: "Pause it", done: "Paused" }
+        : { title: `Turn ${p.board.name} back on`, lines: ["Its wallet works again."], button: "Turn it on", done: "Back on" };
     case "order":
-      return { title: `Send ${p.action} to ${p.board.name}`, lines: ["If it is connected, it gets it at once. It is valid for 5 minutes."], button: "Send the order", done: "Order sent" };
+      return { title: `Send ${p.action} to ${p.board.name}`, lines: ["If the board is connected, it gets the order at once. The order expires after 5 minutes."], button: "Send the order", done: "Order sent" };
     case "contract":
       return { title: `Approve ${p.name}`, lines: [p.address, `Functions: ${p.functions.join(", ")}`], button: "Approve it", done: "Approved" };
   }
