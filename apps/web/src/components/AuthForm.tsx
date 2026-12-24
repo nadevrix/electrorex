@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Notice } from "@/components/ui";
 import { apiFetch, getToken, setToken } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useT, T } from "@/lib/i18n";
 
 interface AuthFormProps {
   mode: "login" | "register";
@@ -201,6 +201,13 @@ export function AuthForm({ mode }: AuthFormProps) {
             <button type="submit" disabled={loading || !ready} className="btn btn-amber w-full text-base">
               {loading ? t("One moment…") : isRegister ? t("Create account") : t("Sign in")}
             </button>
+            {isRegister && (
+              <p className="text-[0.92rem] leading-snug text-ink-soft">
+                <T values={{ a: <Link href="/terms" className="link" />, b: <Link href="/privacy" className="link" /> }}>
+                  {"By creating an account you accept the <a>Terms</a> and the <b>Privacy policy</b>."}
+                </T>
+              </p>
+            )}
           </form>
 
           <p className="mt-6 text-ink-soft">

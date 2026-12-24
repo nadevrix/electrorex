@@ -139,6 +139,8 @@ export default function HomePage() {
               {[
                 ["/sdk", "Code"],
                 ["/login", "Sign in"],
+                ["/terms", "Terms"],
+                ["/privacy", "Privacy"],
                 ["/credits", "Photo credits"],
               ].map(([href, label]) => (
                 <Link key={href} href={href!} className="inline-flex min-h-11 items-center underline-offset-4 hover:text-amber-light hover:underline">

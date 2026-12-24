@@ -73,6 +73,7 @@ El movimiento llama la atención, así que se usa para señalar algo. **Un prota
 - Un botón dice lo que hace: `Create its wallet`, no `Submit`.
 - Un error dice qué pasó y qué hacer.
 - Lo que no se puede deshacer se pregunta una vez más. Una placa con saldo no se puede borrar.
+- **Términos y privacidad.** Están en `/terms` y `/privacy`, enlazados desde el pie de la portada, el registro y `Help`. Sus textos viven en `apps/web/src/lib/legal.ts` y dicen lo que el servicio hace hoy: si el código guarda un dato nuevo o lo envía a otro lado, se cambian en el mismo commit.
 - **Idiomas.** El inglés es el principal: es lo que trae la página y lo que se ve hasta que la persona elige otro con el interruptor `EN · ES · PT` (`LanguageSwitch`, en el encabezado público y junto al de red en el panel). Español y portugués de Brasil son secundarios; la elección se guarda en `localStorage` (`electrorex_lang`) y no se adivina por el navegador. Cada texto se traduce por su frase en inglés: `const t = useT(); t("Board name")`, o `<T>…</T>` en páginas del servidor y en frases con un enlace adentro (`lib/i18n.ts`). Los diccionarios están en `lib/locales/es.ts` y `pt.ts`, con las mismas claves (lo comprueba el typecheck); si falta una entrada se ve el inglés. No se traducen el código, los nombres propios (`Rex`, `Arbitrum`, `Testnet`…) ni lo que responde el servidor.
 
 ## 7. En el teléfono

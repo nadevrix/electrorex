@@ -70,6 +70,14 @@ export default function HelpPage() {
           </div>
         ))}
       </dl>
+      <nav aria-label="Legal" className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
+        <Link href="/terms" className="link">
+          <T>Terms of use</T>
+        </Link>
+        <Link href="/privacy" className="link">
+          <T>Privacy policy</T>
+        </Link>
+      </nav>
     </DashboardShell>
   );
 }
