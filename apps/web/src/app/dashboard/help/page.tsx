@@ -55,7 +55,7 @@ const TOPICS: Array<[ThingName, string, ReactNode]> = [
     "I have hundreds of boards",
     "Open the project and choose Create with code: your own program makes each board and its wallet with one call.",
   ],
-  ["blocks", "Is the money real?", "Not while you see “Test network” at the top. Test ETH is free and worth nothing, so you can make mistakes."],
+  ["blocks", "Is the money real?", "Not on Testnet, the network marked at the top. Test ETH is free and worth nothing, so you can make mistakes. Mainnet, with real money, is marked “Soon” until it opens."],
 ];
 
 export default function HelpPage() {

@@ -16,6 +16,7 @@ import { apiFetch } from "@/lib/api";
 import { boardThing } from "@/lib/art";
 import { chipLabel } from "@/lib/format";
 import { useLoad, useTab } from "@/lib/hooks";
+import { isTestnet } from "@/lib/network";
 import type { ActivityRecord, BoardInProject, Command, Wallet } from "@/lib/types";
 
 const TABS = [
@@ -47,7 +48,7 @@ function BoardJourney({ board }: { board: BoardInProject }) {
         steps={[
           { thing: "wallet", title: "Its wallet is ready", body: "Nothing else to create.", done: true },
           { thing: boardThing(board.chip_type), title: "Connect it", body: board.has_machine ? "Its program is ready to upload." : "Copy its code and upload it.", done: Boolean(board.last_seen_at), href: `${page}&tab=connect` },
-          { thing: "coin", title: "Load it", body: "Send test ETH to its address.", done: !isEmpty(wallet), href: `${page}&tab=wallet` },
+          { thing: "coin", title: "Load it", body: isTestnet(board.chain) ? "Send test ETH to its address." : "Send ETH to its address.", done: !isEmpty(wallet), href: `${page}&tab=wallet` },
           board.has_machine
             ? { thing: "blocks", title: "Watch it work", body: "Here, or on the real board.", href: `${page}&tab=machine` }
             : { thing: "battery", title: "Make it buy", body: "Copy an example, below its code.", href: `${page}&tab=connect` },

@@ -10,9 +10,9 @@ import { Field, Loading, Notice, Panel } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { useAction, useLoad } from "@/lib/hooks";
+import { faucetOf, useNetwork } from "@/lib/network";
 import type { ActivityRecord, Board, Wallet } from "@/lib/types";
 
-const FAUCET = "https://faucet.quicknode.com/arbitrum/sepolia";
 const ADDRESS = "0x[0-9a-fA-F]{40}";
 const OTHER = "other";
 
@@ -105,9 +105,11 @@ function SendForm({ board, wallet, onSent }: { board: Board; wallet: Wallet; onS
 
 export function WalletTab({ board, activity, reload }: { board: Board; activity: ActivityRecord[]; reload: () => Promise<void> }) {
   const { data: wallet, error, reload: reloadWallet } = useLoad(() => apiFetch<Wallet>(`/v1/devices/${board.id}/wallet`), 8000);
+  const { networks } = useNetwork();
 
   if (!wallet) return error ? <Notice tone="bad">{error}</Notice> : <Loading what="the wallet" />;
-  const testnet = wallet.chain !== "arbitrum-one";
+  const network = networks.find((n) => n.key === wallet.chain);
+  const faucet = faucetOf(wallet.chain);
   const empty = wallet.balance_wei === "0" && wallet.tokens.every((t) => t.balance_raw === "0");
 
   return (
@@ -145,16 +147,23 @@ export function WalletTab({ board, activity, reload }: { board: Board; activity:
         <Panel art="coin" title="Load it" intro={empty ? "The wallet is empty, so the board cannot pay for anything yet." : "Anyone can send money to this wallet."}>
           <ol className="list-decimal space-y-3 pl-5 leading-relaxed marker:font-bold">
             <li>Copy the address above, or scan its code.</li>
-            {testnet ? (
+            {network?.testnet !== false ? (
               <li>
-                Ask for free test ETH in{" "}
-                <a href={FAUCET} target="_blank" rel="noreferrer" className="link">
-                  this faucet
-                </a>
-                , or send it from your own wallet on Arbitrum Sepolia.
+                {faucet ? (
+                  <>
+                    Ask for free test ETH in{" "}
+                    <a href={faucet} target="_blank" rel="noreferrer" className="link">
+                      this faucet
+                    </a>
+                    , or send it
+                  </>
+                ) : (
+                  "Send test ETH"
+                )}{" "}
+                from your own wallet on {network?.name ?? "the test network"}.
               </li>
             ) : (
-              <li>Send ETH or tokens to it from your own wallet, choosing the Arbitrum One network.</li>
+              <li>Send ETH or tokens to it from your own wallet, choosing the {network.name} network.</li>
             )}
             <li>The balance updates here by itself.</li>
           </ol>

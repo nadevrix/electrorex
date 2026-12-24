@@ -1,5 +1,6 @@
 import { apiFetch } from "./api";
 import type { Machine } from "./machine";
+import { currentNetworkKey } from "./network";
 import type { Board, ProjectSummary } from "./types";
 
 type Target = { id: string; name: string };
@@ -26,8 +27,9 @@ const post = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: "PO
 
 /** Creates a board that already knows what it does, and the first project if there is none. */
 export async function createWithMachine(machine: Machine, name = machine.title): Promise<string> {
+  const chain = currentNetworkKey();
   const { servers } = await apiFetch<{ servers: ProjectSummary[] }>("/v1/servers");
-  const slug = servers[0]?.slug ?? (await post<{ server: ProjectSummary }>("/v1/servers", { name: "My project" })).server.slug;
+  const slug = servers.find((s) => s.chain === chain)?.slug ?? (await post<{ server: ProjectSummary }>("/v1/servers", { name: "My project", chain })).server.slug;
   const { device } = await post<{ device: Board }>(`/v1/servers/${slug}/devices`, { name: name.slice(0, 64), chipType: machine.board });
   await post(`/v1/devices/${device.id}/machine`, machine);
   return device.id;

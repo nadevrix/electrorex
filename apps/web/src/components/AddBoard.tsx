@@ -8,6 +8,7 @@ import { Field, Notice } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 import { boardThing } from "@/lib/art";
 import { useAction } from "@/lib/hooks";
+import { currentNetworkKey } from "@/lib/network";
 import { BOARD_KINDS, type BoardKind } from "@/lib/snippets";
 import type { Board, ProjectSummary } from "@/lib/types";
 
@@ -29,7 +30,7 @@ export function AddBoard({ projects }: { projects: ProjectSummary[] }) {
       if (slug === NEW_PROJECT) {
         const { server } = await apiFetch<{ server: ProjectSummary }>("/v1/servers", {
           method: "POST",
-          body: JSON.stringify({ name: projectName.trim() || "My project" }),
+          body: JSON.stringify({ name: projectName.trim() || "My project", chain: currentNetworkKey() }),
         });
         slug = server.slug;
         setProject(slug); // so a retry does not create it twice

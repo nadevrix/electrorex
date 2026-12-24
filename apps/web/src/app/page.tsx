@@ -7,6 +7,7 @@ import { Sparks } from "@/components/home/Sparks";
 import { TwoBoards } from "@/components/home/TwoBoards";
 import { WalkingRex } from "@/components/home/WalkingRex";
 import { MotionToggle } from "@/components/MotionToggle";
+import { NetworkSwitch } from "@/components/NetworkSwitch";
 import { Reveal } from "@/components/Reveal";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -34,8 +35,14 @@ export default function HomePage() {
             See the code
           </Link>
         </div>
-        <p className="enter mt-6 max-w-md text-[0.95rem] text-bone-soft" style={wait(560)}>
-          For ESP32, ESP8266, Arduino, Raspberry Pi and any other device. Free while it runs on the Arbitrum test network.
+        <div className="enter mt-7 flex max-w-xl flex-wrap items-center gap-x-4 gap-y-3" style={wait(560)}>
+          <NetworkSwitch />
+          <p className="min-w-0 flex-[1_1_15rem] text-[0.95rem] text-bone-soft">
+            Live on Arbitrum Sepolia, with free test money. Arbitrum One is next.
+          </p>
+        </div>
+        <p className="enter mt-4 max-w-md text-[0.95rem] text-bone-soft" style={wait(640)}>
+          For ESP32, ESP8266, Arduino, Raspberry Pi and any other device.
         </p>
       </HeroScene>
 
@@ -124,7 +131,7 @@ export default function HomePage() {
         <WalkingRex />
         <footer className="layer strata text-[0.95rem] text-bone-soft">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 pb-20 pt-7 sm:px-8">
-            <p>Running on Arbitrum Sepolia, a test network. No real money yet.</p>
+            <p>Live on Arbitrum Sepolia, a test network. Arbitrum One, with real money, is coming soon.</p>
             <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
               {[
                 ["/sdk", "Code"],

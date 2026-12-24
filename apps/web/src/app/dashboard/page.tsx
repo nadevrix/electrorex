@@ -9,17 +9,20 @@ import { StartHere } from "@/components/StartHere";
 import { Loading, Notice, PageHead } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
+import { useNetwork, useOnNetwork } from "@/lib/network";
 import type { BoardInProject, ProjectSummary } from "@/lib/types";
 
-const FIRST_STEPS: JourneyStep[] = [
+const firstSteps = (testnet: boolean): JourneyStep[] => [
   { thing: "wallet", title: "Say what it does", body: "Its wallet is created with it." },
   { thing: "esp32", title: "Connect the board", body: "Copy the code we prepare." },
-  { thing: "coin", title: "Load it", body: "With free test money." },
+  { thing: "coin", title: "Load it", body: testnet ? "With free test money." : "Send ETH to its address." },
   { thing: "battery", title: "Make it buy", body: "From one line of code." },
 ];
 
 export default function BoardsPage() {
-  const { data, error } = useLoad(
+  const { current } = useNetwork();
+  const onNetwork = useOnNetwork();
+  const { data: all, error } = useLoad(
     async () => {
       const [{ devices }, { servers }] = await Promise.all([
         apiFetch<{ devices: BoardInProject[] }>("/v1/devices"),
@@ -30,6 +33,7 @@ export default function BoardsPage() {
     10_000
   );
 
+  const data = all && { boards: onNetwork(all.boards), projects: onNetwork(all.projects) };
   if (!data) {
     return <DashboardShell>{error ? <Notice tone="bad">{error}</Notice> : <Loading what="your boards" />}</DashboardShell>;
   }
@@ -37,10 +41,10 @@ export default function BoardsPage() {
   if (data.boards.length === 0) {
     return (
       <DashboardShell>
-        <PageHead title="Give your first board a wallet">It takes a few minutes, and the test money is free.</PageHead>
-        <Journey steps={FIRST_STEPS} label="First steps" />
+        <PageHead title="Give your first board a wallet">{current.testnet ? "It takes a few minutes, and the test money is free." : "It takes a few minutes."}</PageHead>
+        <Journey steps={firstSteps(current.testnet)} label="First steps" />
         <div className="mt-6">
-          <StartHere projects={data.projects} />
+          <StartHere key={current.key} projects={data.projects} />
         </div>
       </DashboardShell>
     );

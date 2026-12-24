@@ -4,7 +4,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Activity, CircleHelp, Code, Cpu, LogOut } from "lucide-react";
+import { NetworkSwitch } from "@/components/NetworkSwitch";
 import { apiFetch, getToken, setToken } from "@/lib/api";
+import { useNetwork } from "@/lib/network";
 
 const NAV = [
   { href: "/dashboard", label: "Boards", Icon: Cpu, matches: (p: string) => p === "/dashboard" || p.startsWith("/dashboard/board") || p === "/dashboard/project" },
@@ -17,18 +19,15 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [username, setUsername] = useState("");
-  const [network, setNetwork] = useState<{ testnet: boolean; live: boolean; name: string } | null>(null);
+  const { current: network, loaded } = useNetwork();
 
   useEffect(() => {
     if (!getToken()) {
       router.replace("/login");
       return;
     }
-    apiFetch<{ user: { username: string }; chainStatus: { name: string; chain: string; liveEnabled: boolean } }>("/v1/overview")
-      .then(({ user, chainStatus }) => {
-        setUsername(user.username);
-        setNetwork({ name: chainStatus.name, testnet: chainStatus.chain !== "arbitrum-one", live: chainStatus.liveEnabled });
-      })
+    apiFetch<{ user: { username: string } }>("/v1/auth/me")
+      .then(({ user }) => setUsername(user.username))
       .catch(() => undefined); // an expired session is handled in apiFetch; each page shows its own errors
   }, [router]);
 
@@ -64,16 +63,19 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {(!network || network.testnet || !network.live) && (
-        // Its place is kept while it loads, so the page does not jump.
-        <p className="relative z-20 mx-auto mt-6 min-h-12 max-w-6xl px-4 text-[0.95rem] text-ink-soft sm:min-h-6 sm:px-6">
-          {!network
+      {/* Its place is kept while it loads, so the page does not jump. */}
+      <div className="relative z-20 mx-auto mt-5 flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-6">
+        <NetworkSwitch />
+        <p className="min-h-12 min-w-0 flex-[1_1_16rem] content-center text-[0.95rem] text-ink-soft sm:min-h-6">
+          {!loaded
             ? null
-            : network.live
+            : !network.live
+            ? `This server is not connected to ${network.name} yet: you can prepare your boards, but nothing is sent.`
+            : network.testnet
             ? `Test network (${network.name}): everything works, but the money is not real.`
-            : `This server is not connected to ${network.name} yet: you can prepare your boards, but nothing is sent.`}
+            : `${network.name}: the money is real.`}
         </p>
-      )}
+      </div>
 
       <main id="content" className="relative z-10 mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
         {children}

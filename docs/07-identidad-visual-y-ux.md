@@ -12,7 +12,7 @@ La portada baja como una excavación: bosque, capas de tierra, piedra caliza y, 
 | :--- | :--- | :--- |
 | **Ámbar** | Lo que se toca y donde hay dinero: botón principal, pestaña activa, saldo | `btn-amber`, `amber-card` |
 | **Piedra clara** | Lo que se lee: tarjetas, formularios | `slab-card`, `slab-quiet` |
-| **Pizarra** | Menús y código | `slate`, `tabs`, `code` |
+| **Pizarra** | Menús y código | `slate`, `tabs`, `code`, `network` |
 | **Objetos** | Qué es cada cosa, antes de leerla: placa, moneda, wallet, candado, máquina | `LiveThing`, `OnceThing`, `lib/art.ts` |
 | **Escenas** | Qué hace la placa: ella a la izquierda, lo que se mueve en ámbar y quién lo recibe | `home/ActionScene` |
 | **Verde** | Está vivo o confirmado; enlaces | `rex-deep`, `link` |
@@ -63,7 +63,8 @@ El movimiento llama la atención, así que se usa para señalar algo. **Un prota
 - `Ask Rex` flota en todas las páginas del panel y sabe qué placa se está mirando. También aparece al lado de un pago que falló.
 - La sección abierta va en la dirección (`?tab=wallet`), para que "atrás" y los enlaces funcionen.
 - Aprobar contratos es opcional. Una wallet funciona desde que se crea, sin contrato propio.
-- No se pregunta por la red. Solo se avisa si el dinero es de prueba.
+- **La red se ve siempre.** Un interruptor (`NetworkSwitch`, clase `network`) muestra `Testnet` y `Mainnet` en la portada y en el panel: bajo el encabezado, junto al aviso de si el dinero es de prueba. La red en uso lleva un punto verde. La que el gateway todavía no abrió dice `Soon` y no se puede elegir: nunca se ofrece dinero real por adivinar. Sale de `GET /health`, así que se abre sola cuando el gateway la abre.
+- Con dos redes abiertas, el panel muestra los proyectos y las placas de la red elegida, y lo nuevo se crea en ella. Al lado siempre dice si el dinero es de prueba o real.
 - Las placas que guardan su propia llave (nivel 2) existen en la API, no en el panel.
 
 ## 6. Textos

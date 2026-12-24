@@ -1,3 +1,4 @@
+import { isTestnet } from "@/lib/network";
 import type { ActivityRecord } from "@/lib/types";
 
 /** `0x1234…abcd`: keeps both ends of a hash or address readable. */
@@ -75,4 +76,4 @@ export function describeActivity(a: ActivityRecord): ActivityText {
 }
 
 /** The network of a board, and whether its money is worth something. */
-export const networkName = (chain: string) => (chain === "arbitrum-one" ? "Arbitrum, with real money" : "Arbitrum, with test money");
+export const networkName = (chain: string) => (isTestnet(chain) ? "Arbitrum, with test money" : "Arbitrum, with real money");
