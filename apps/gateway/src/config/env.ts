@@ -147,7 +147,9 @@ export const config = {
   /** Model of the assistant: Claude, or else any service with the chat completions format. Without either, no assistant. */
   claude: env.ANTHROPIC_API_KEY ? { key: env.ANTHROPIC_API_KEY, model: env.CLAUDE_MODEL || "claude-haiku-5-5" } : null,
   ai: env.AI_URL && env.AI_MODEL ? { url: env.AI_URL, model: env.AI_MODEL, key: env.AI_KEY ?? "" } : null,
-  assistantMessagesPerDay: int("ASSISTANT_MESSAGES_PER_DAY", 25, 1, 100_000),
+  assistantMessagesPerDay: int("ASSISTANT_MESSAGES_PER_DAY", 100, 1, 100_000),
+  /** Of everyone together: whoever opens many accounts cannot spend the credit of the model. */
+  assistantMessagesPerDayInAll: int("ASSISTANT_MESSAGES_PER_DAY_IN_ALL", 2000, 1, 10_000_000),
   allowPrivateWebhooks: env.ALLOW_PRIVATE_WEBHOOKS === "true" || (!isProduction && env.ALLOW_PRIVATE_WEBHOOKS !== "false"),
   /** Proxies in front of this server. With 0 the address of a visitor is the one that connects, whatever its headers say. */
   trustProxy: int("TRUST_PROXY", 0, 0, 10),

@@ -39,7 +39,7 @@ export type Step =
   | { do: "record"; what: string; part?: string };
 
 /** Steps count as they end up: eight things on together are 8 on, up to 8 waits and 8 off. */
-const MAX = { parts: 8, rules: 8, steps: 24, seconds: 3600, minutes: 10_080 };
+const MAX = { parts: 8, rules: 8, steps: 24, seconds: 3600, minutes: 10_080, letters: 12_000 };
 const AMOUNT = /^\d{1,9}(\.\d{1,18})?$/;
 const TOKEN = /^([A-Za-z][A-Za-z0-9.]{1,10}|0x[0-9a-fA-F]{40})$/;
 
@@ -248,7 +248,10 @@ export function checkMachine(input: unknown): { machine: Machine; problems: stri
     if (need("digital") > digital.length) problems.push(`Too many parts for the pins of a ${name}: use an ESP32 or fewer parts.`);
     if (board === "ARDUINO" && parts.some((p) => p.kind === "coin_slot")) problems.push("An Arduino misses coins while it talks to its Wi-Fi module: use an ESP32 for a coin slot.");
   }
-  return { machine: { title: plain(raw.title, 60) || "My machine", board: board ?? "ESP32", parts, rules }, problems };
+  const machine: Machine = { title: plain(raw.title, 60) || "My machine", board: board ?? "ESP32", parts, rules };
+  // The assistant reads it whole each time, and a board has to hold its program.
+  if (JSON.stringify(machine).length > MAX.letters) problems.push("This machine is too long: use fewer rules or steps.");
+  return { machine, problems };
 }
 
 const money = (amount: string, token?: string) => `${amount} ${!token ? "ETH" : token.startsWith("0x") ? "of a token" : token}`;

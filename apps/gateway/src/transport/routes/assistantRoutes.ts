@@ -100,11 +100,12 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
 
   async function reply(req: FastifyRequest, userId: string, message: string, body: { board?: unknown; machine?: unknown }): Promise<{ messages: AssistantMessage[] }> {
     if (!ai) throw new HttpError(503, "This server has no assistant. Everything else works.");
-    const { rows } = await db.query<{ n: string }>(
-      "SELECT count(*) AS n FROM assistant_messages WHERE user_id = $1 AND role = 'user' AND created_at > now() - interval '24 hours'",
+    const { rows } = await db.query<{ mine: string; everyone: string }>(
+      "SELECT count(*) FILTER (WHERE user_id = $1) AS mine, count(*) AS everyone FROM assistant_messages WHERE role = 'user' AND created_at > now() - interval '24 hours'",
       [userId]
     );
-    if (Number(rows[0]!.n) >= config.assistantMessagesPerDay) throw new HttpError(429, "That is all for today: you can write to Rex again tomorrow. Everything else works.");
+    if (Number(rows[0]!.everyone) >= config.assistantMessagesPerDayInAll) throw new HttpError(503, "Rex has answered all it can today. The ready machines work without it.");
+    if (Number(rows[0]!.mine) >= config.assistantMessagesPerDay) throw new HttpError(429, "That is all for today: you can write to Rex again tomorrow. Everything else works.");
 
     let result: Awaited<ReturnType<typeof answer>>;
     try {

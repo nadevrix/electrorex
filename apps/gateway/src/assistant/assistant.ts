@@ -30,6 +30,8 @@ export interface AssistantMessage {
 /** Questions to the model for one message: the free plan of the host counts every one of them. */
 const MAX_TURNS = 4;
 const REMEMBERED = 8;
+/** Letters of earlier proposals that are read again each time. The last ones go first. */
+const REMEMBERED_LETTERS = 16_000;
 
 const parseArgs = (call: ToolCall): Record<string, unknown> => {
   try {
@@ -71,9 +73,9 @@ function asCall(p: Proposal): [tool: string, args: object] {
  * What the model remembers of a message. A proposal goes back as the call that made it: written as text, the model
  * copies that text the next time instead of calling the tool, and then there is no card.
  */
-function recall(m: AssistantMessage, i: number): ChatMessage[] {
+function recall(m: AssistantMessage, i: number, fits: boolean): ChatMessage[] {
   const content = m.content.slice(0, 4000);
-  if (!m.proposal) return [{ role: m.role, content }];
+  if (!m.proposal || !fits) return [{ role: m.role, content }];
   const [name, args] = asCall(m.proposal);
   const id = `past_${i}`;
   const state = m.outcome === "done" ? "The person approved it." : m.outcome === "dismissed" ? "The person said no." : "The card is waiting for the person.";
@@ -94,7 +96,7 @@ export async function answer(deps: { db: DbClient; ai: Ai; userId: string; histo
   const lastMachine = past.map((m) => m.proposal?.type).lastIndexOf("machine");
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt(boards, open, network) },
-    ...past.flatMap(recall),
+    ...past.flatMap((m, i) => recall(m, i, past.slice(i).reduce((sum, { proposal }) => sum + (proposal ? JSON.stringify(proposal).length : 0), 0) <= REMEMBERED_LETTERS)),
   ];
   if (open?.has_machine && lastMachine < 0) {
     const { rows } = await db.query<{ machine: Machine }>("SELECT machine FROM devices WHERE id = $1", [open.id]);

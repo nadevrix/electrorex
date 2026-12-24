@@ -75,7 +75,7 @@ What a board does, as data: its parts and its rules. The wires, the program and 
 | Method & path | Notes |
 | :--- | :--- |
 | `GET /v1/assistant` | Owner only. `{available, messages: [{id, role, content, proposal, outcome}]}` |
-| `POST /v1/assistant` | Owner only. `{message, board?: id of the board they are looking at}` → `{messages: [question, answer]}`. `proposal` is what it prepared (`machine`, `limits`, `pause`, `order` or `contract`): it does nothing by itself, and whoever accepts it calls the endpoint of that action. `429` after `ASSISTANT_MESSAGES_PER_DAY`, `503` when the model cannot answer. |
+| `POST /v1/assistant` | Owner only. `{message, board?: id of the board they are looking at}` → `{messages: [question, answer]}`. `proposal` is what it prepared (`machine`, `limits`, `pause`, `order` or `contract`): it does nothing by itself, and whoever accepts it calls the endpoint of that action. `429` after `ASSISTANT_MESSAGES_PER_DAY`, `503` when the model cannot answer or after `ASSISTANT_MESSAGES_PER_DAY_IN_ALL`. |
 | `POST /v1/assistant/:id/outcome` | `{outcome: "done" \| "dismissed"}`: only to remember it |
 | `DELETE /v1/assistant` | Forgets the conversation |
 

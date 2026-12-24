@@ -69,6 +69,12 @@ describe("machines", () => {
     assert.deepEqual([machine.title, machine.parts[0]!.id, machine.parts[0]!.label, machine.rules[0]!.when], ["Máquina de café", "cafe", "Café", { event: "order", name: "ABRETE" }]);
   });
 
+  it("has a limit for the size of a machine", () => {
+    const pay = { do: "call_contract", contract: "", who: "Shop", function: "buy(string)", args: ["x".repeat(290)] };
+    const { problems } = checkMachine({ ...SODA, rules: [...SODA.rules, ...["A", "B", "C"].map((name) => ({ when: { event: "order", name }, then: Array(20).fill(pay) }))] });
+    assert.deepEqual(problems, ["This machine is too long: use fewer rules or steps."]);
+  });
+
   it("does not call long what the person sees as four steps", () => {
     const kinds = ["dispenser", "bell", "lamp"];
     const parts = [...SODA.parts, { id: "bell", kind: "buzzer", label: "Bell" }, { id: "lamp", kind: "light", label: "Lamp" }];
@@ -381,6 +387,22 @@ describe("assistant", () => {
     assert.ok(!JSON.stringify(asked[0]!.messages).includes("It will stop"));
   });
 
+  it("reads again only the last proposals, however long they are", async () => {
+    await api(gw.app, "DELETE", "/v1/assistant", { token: ana });
+    const pay = { do: "call_contract", contract: "", who: "Shop", function: "buy(string)", args: ["x".repeat(290)] };
+    const long = { ...SODA, rules: [...SODA.rules, { when: { event: "order", name: "BUY" }, then: Array(15).fill(pay) }] };
+    for (let i = 0; i < 4; i++) {
+      const { status } = await api(gw.app, "POST", "/v1/assistant", { token: ana, body: { message: "this one", machine: long } });
+      assert.equal(status, 200);
+    }
+    asked = [];
+    script = [{ content: "Hello." }];
+    await say("hello");
+    const { messages } = asked[0]!;
+    assert.deepEqual(messages.filter((m) => m.role === "assistant").map((m: any) => Boolean(m.tool_calls)), [false, false, true, true]);
+    assert.ok(JSON.stringify(messages).length < 40_000);
+  });
+
   it("answers with sense when the model cannot, and saves nothing", async () => {
     script = [new AiUnavailableError(true, "no credit")];
     const out = await say("hello");
@@ -408,5 +430,14 @@ describe("assistant", () => {
     await gw.db.query("INSERT INTO assistant_messages (user_id, role, content, hidden) SELECT $1, 'user', 'x', true FROM generate_series(1, $2::int)", [rows[0]!.id, config.assistantMessagesPerDay]);
     assert.equal((await say("one more")).status, 429);
     assert.equal(asked.length, 0);
+  });
+
+  it("limits the messages of everyone together, however many accounts they open", async () => {
+    asked = [];
+    const { rows } = await gw.db.query<{ id: string }>("SELECT id FROM users WHERE username = 'ana_rex'");
+    await gw.db.query("INSERT INTO assistant_messages (user_id, role, content, hidden) SELECT $1, 'user', 'x', true FROM generate_series(1, $2::int)", [rows[0]!.id, config.assistantMessagesPerDayInAll]);
+    const { status, body } = await say("hello", bob);
+    assert.deepEqual([status, asked.length], [503, 0]);
+    assert.match(body.error, /ready machines work/);
   });
 });
