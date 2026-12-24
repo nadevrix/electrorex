@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { writeProgram, type Program } from "./program.js";
 import { checkMachine, describeRules, type Machine } from "./recipe.js";
 import { wire, type WiredPart } from "./wiring.js";
@@ -25,4 +26,16 @@ export function viewMachine(machine: Machine): MachineView {
   return { machine, rules: describeRules(machine), parts: wire(machine), program: writeProgram(machine), missing };
 }
 
-export { checkMachine, type Machine };
+/** Whether `next` is the same machine as `old`, with some address that `old` did not have yet. */
+export function completes(next: Machine, old: Machine): boolean {
+  const { missing } = viewMachine(old);
+  if (missing.length === 0) return false;
+  const filled = structuredClone(old);
+  for (const { rule, step, field } of missing) {
+    const source = next.rules[rule]?.then[step] as Partial<Record<typeof field, string>> | undefined;
+    Object.assign(filled.rules[rule]!.then[step]!, { [field]: source?.[field] });
+  }
+  return isDeepStrictEqual(filled, next);
+}
+
+export { checkMachine, describeRules, type Machine };

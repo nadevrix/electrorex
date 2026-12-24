@@ -2,7 +2,7 @@ import "./files.js"; // first: the rest reads those files while it loads
 import { DurableObject } from "cloudflare:workers";
 import type { Duplex } from "node:stream";
 import { EvmAdapter } from "../../../gateway/src/chain/evmAdapter.js";
-import { firstOf, httpAi } from "../../../gateway/src/assistant/model.js";
+import { firstOf, httpAi, inLine } from "../../../gateway/src/assistant/model.js";
 import { config } from "../../../gateway/src/config/env.js";
 import { EdgeHttpApp } from "../../../gateway/src/edge/httpApp.js";
 import { createPool } from "../../../gateway/src/infra/db.js";
@@ -61,7 +61,7 @@ export class Gateway extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"PING"}', '{"t":"PONG"}'));
     for (const socket of ctx.getWebSockets()) this.board(socket);
     void ctx.blockConcurrencyWhile(async () => {
-      await registerRoutes(this.http.asFastify(), { db: this.db, chain: this.chain, worker: this.kicker, ws: this.ws, ai: config.ai ? firstOf(httpAi(config.ai), workersAi(env.AI)) : workersAi(env.AI) });
+      await registerRoutes(this.http.asFastify(), { db: this.db, chain: this.chain, worker: this.kicker, ws: this.ws, ai: config.ai ? inLine(firstOf(httpAi(config.ai), workersAi(env.AI))) : workersAi(env.AI) });
       // Something may have been left halfway.
       this.kicker.kick();
     });

@@ -1,17 +1,17 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { Download, MessageCircle } from "lucide-react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { Download, History, MessageCircle } from "lucide-react";
 import { useRex } from "@/components/assistant/Rex";
 import { CodeBlock } from "@/components/CodeBlock";
 import { MachineIdeas } from "@/components/MachineIdeas";
 import { MachineStage } from "@/components/MachineStage";
-import { Rules } from "@/components/MachineView";
+import { MachinePreview, Rules } from "@/components/MachineView";
 import { Field, Loading, Notice, Panel } from "@/components/ui";
 import { apiFetch, useGatewayDisplayUrl } from "@/lib/api";
-import { networkName } from "@/lib/format";
+import { formatDateTime, networkName } from "@/lib/format";
 import { useAction, useLoad } from "@/lib/hooks";
-import type { Machine, MachineView } from "@/lib/machine";
+import type { EarlierMachine, Machine, MachineView } from "@/lib/machine";
 import type { Board } from "@/lib/types";
 
 const FIELD = { to: "Address of", contract: "Contract of", collection: "NFT contract of" } as const;
@@ -58,6 +58,40 @@ function Missing({ view, onSave }: { view: MachineView; onSave: (machine: Machin
   );
 }
 
+/** What the board did before: to look at it, and to go back. */
+function Earlier({ machines, onBack }: { machines: EarlierMachine[]; onBack: (machine: Machine) => Promise<void> }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
+  return (
+    <Panel title="Go back to an earlier one" intro="Everything this board did before stays here. Look at it first: nothing changes until you choose it.">
+      <ul className="space-y-4">
+        {machines.map((v) => (
+          <li key={v.id} className="min-w-0 rounded-xl border border-stone-line bg-[#fbf9ef] p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="min-w-0 break-words font-extrabold">{v.machine.title}</h3>
+              <p className="text-[0.92rem] text-ink-soft">Since {formatDateTime(v.since)}</p>
+            </div>
+            {open === v.id ? <div className="mt-4"><MachinePreview machine={v.machine} /></div> : <Rules rules={v.rules} className="mt-2 text-[0.97rem]" />}
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <button type="button" className="btn btn-amber btn-sm" disabled={busy} onClick={() => void run(() => onBack(v.machine))}>
+                <History className="h-4 w-4" aria-hidden="true" /> Go back to this one
+              </button>
+              <button type="button" className="btn btn-stone btn-sm" onClick={() => setOpen(open === v.id ? null : v.id)}>
+                {open === v.id ? "Close" : "See it working"}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <div className="mt-4">
+          <Notice tone="bad">{error}</Notice>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 const SWATCH: Record<string, string> = { red: "#d23b22", black: "#1d2221", yellow: "#f2c230", green: "#2ca866", blue: "#2f7fd6", orange: "#f08a24", white: "#ffffff", violet: "#8a55c8", brown: "#7a4a26" };
 
 function Wires({ parts }: { parts: MachineView["parts"] }) {
@@ -95,11 +129,18 @@ function download(name: string, code: string) {
 export function MachineTab({ board, secret, onConnect }: { board: Board; secret: string; onConnect: () => void }) {
   const { available, ask } = useRex();
   const gatewayUrl = useGatewayDisplayUrl();
-  const { data, error, reload } = useLoad(() => apiFetch<{ view: MachineView | null }>(`/v1/devices/${board.id}/machine`));
+  const { data, error, reload } = useLoad(() => apiFetch<{ view: MachineView | null; earlier: EarlierMachine[] }>(`/v1/devices/${board.id}/machine`));
 
   const save = async (machine: Machine) => {
     await apiFetch(`/v1/devices/${board.id}/machine`, { method: "POST", body: JSON.stringify(machine) });
     await reload();
+  };
+  const [backTo, setBackTo] = useState<string | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const goBack = async (machine: Machine) => {
+    await save(machine);
+    setBackTo(machine.title);
+    top.current?.scrollIntoView({ block: "start" });
   };
   const view = data?.view;
   const code = useMemo(
@@ -120,7 +161,8 @@ export function MachineTab({ board, secret, onConnect }: { board: Board; secret:
 
   const { program } = view;
   return (
-    <div className="space-y-6">
+    <div ref={top} className="scroll-mt-6 space-y-6">
+      {backTo === view.machine.title && <Notice tone="good">This board is “{backTo}” again. If you already have it built, upload its program again too.</Notice>}
       <MachineStage view={view} board={{ route: board.route, secret, address: board.device_wallet, network: networkName(board.chain) }} />
       <p className="text-ink-soft">This shows the rules, not the chip: with a real board, check the wires before you turn it on.</p>
       <Panel title="What it does">
@@ -131,6 +173,7 @@ export function MachineTab({ board, secret, onConnect }: { board: Board; secret:
           </button>
         )}
       </Panel>
+      {data.earlier.length > 0 && <Earlier machines={data.earlier} onBack={goBack} />}
       {view.missing.length > 0 && <Missing key={JSON.stringify(view.missing)} view={view} onSave={save} />}
       <Panel art="usb" title="Connect the parts" intro="What to buy, and where each wire goes. The colours are the ones of the scene.">
         <Wires parts={view.parts} />

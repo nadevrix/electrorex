@@ -28,6 +28,8 @@ export interface Credentials {
   secret: string;
   /** Key of the whole project, only for boards behind a USB bridge. */
   projectKey: string;
+  /** They belong to no board: the page only shows how it is done. */
+  sample?: boolean;
 }
 
 export interface GuideStep {
@@ -161,15 +163,17 @@ console.log(await ask("GET", "/v1/hw/wallet"));
 `;
 
 export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = "module"): GuideStep[] {
+  const whose = c.sample ? "This is an example: write the route and the secret of your own board, which are in its Connect tab." : "It already has the route and the secret of this board.";
+  const ids = c.sample ? [c.route, c.secret] : [];
   if (kind === "ESP32" || kind === "ESP8266") {
     return [
       ARDUINO_LIBRARY,
       {
         title: "Upload this sketch",
-        body: "It already has the route and the secret of this board. Write your Wi-Fi name and password, and upload it. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.",
+        body: `${whose} Write your Wi-Fi name and password, and upload it. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.`,
         file: "board.ino",
         code: wifiSketch(kind, c),
-        replace: ["YOUR_WIFI", "YOUR_WIFI_PASSWORD"],
+        replace: [...ids, "YOUR_WIFI", "YOUR_WIFI_PASSWORD"],
       },
     ];
   }
@@ -204,7 +208,7 @@ export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = 
         body: "It gives internet to the Arduino, and nothing else. Any ESP8266 (NodeMCU, Wemos D1 mini) or ESP32 works. Write your Wi-Fi name and password.",
         file: "module.ino",
         code: moduleSketch(c),
-        replace: ["YOUR_WIFI", "YOUR_WIFI_PASSWORD"],
+        replace: [...ids, "YOUR_WIFI", "YOUR_WIFI_PASSWORD"],
       },
       {
         title: "Upload this to the Arduino",
@@ -271,8 +275,9 @@ npm start -- \\
     },
     {
       title: "Run this script",
-      body: "It already has the route and the secret of this board. Save it next to electrorex.py and run it with python3 board.py.",
+      body: `${whose} Save it next to electrorex.py and run it with python3 board.py.`,
       file: "board.py",
+      replace: ids,
       code: `from electrorex import ElectrorexDevice
 
 board = ElectrorexDevice("${c.gatewayUrl}",

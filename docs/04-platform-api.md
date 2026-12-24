@@ -68,7 +68,7 @@ What a board does, as data: its parts and its rules. The wires, the program and 
 | Method & path | Notes |
 | :--- | :--- |
 | `POST /v1/machines/view` | `{title, board: "ESP32" \| "ESP8266" \| "ARDUINO" \| "RASPBERRY_PI", parts: [{id, kind, label, drives?}], rules: [{when, then: [...]}]}` → `{machine, parts, rules, program, missing}`, the `view`. Saves nothing. `missing` lists the addresses that are still empty. |
-| `GET /v1/devices/:id/machine` | `{view}`, with `null` inside if it has none |
+| `GET /v1/devices/:id/machine` | `{view, earlier: [{id, since, machine, rules}]}`. `view` is `null` if it has none. `earlier` are the machines it had before, up to 20: to go back to one, save it again. |
 | `POST /v1/devices/:id/machine` | Owner only. Saves it. Answers `400` and explains what is wrong when it could not work. |
 
 ### Assistant

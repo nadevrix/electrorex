@@ -7,7 +7,7 @@
 | Contratos | Solidity 0.8.28, Hardhat 3, viem | Lo estándar en Arbitrum |
 | Backend | TypeScript y viem. En Cloudflare, un Durable Object; en tu computadora, Node.js con Fastify | Las rutas y las reglas son las mismas en los dos. Solo cambia quién recibe el pedido |
 | Panel | Next.js 15, Tailwind CSS 4, three.js | Son archivos fijos, sin servidor propio. La escena 3D se descarga solo cuando hace falta |
-| Asistente | `gpt-oss-120b` en Cloudflare Workers AI | Es un modelo abierto y el plan gratis alcanza para probar. Se puede usar otro con `AI_URL`, `AI_MODEL` y `AI_KEY` |
+| Asistente | `gpt-oss-120b` en Cloudflare Workers AI | Es un modelo abierto y el plan gratis alcanza para probar. Se puede usar otro con `AI_URL`, `AI_MODEL` y `AI_KEY`, y este queda de respaldo; si el otro se llena, las preguntas esperan en fila. Antes de elegirlo hay que probarlo desde Cloudflare: algunos servicios rechazan lo que sale de ahí |
 | Datos | PostgreSQL (Neon). En desarrollo, PGlite | PGlite no necesita instalar nada |
 | Placas | C++, Python, TypeScript | Hablan solo con el gateway, nunca con la blockchain |
 

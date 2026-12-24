@@ -19,6 +19,8 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [password, setPassword] = useState("");
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Until the page has its code, the browser would send the form by itself, with the password in the address.
+  const [ready, setReady] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
   const isRegister = mode === "register";
@@ -33,6 +35,10 @@ export function AuthForm({ mode }: AuthFormProps) {
     const form = formRef.current;
     if (!form) return;
     const inputs = Array.from(form.querySelectorAll<HTMLInputElement>("input"));
+    // What was written while the page was loading.
+    setUsername(inputs[0]!.value.toLowerCase());
+    setPassword(inputs[1]!.value);
+    setReady(true);
     const announced = new WeakSet<HTMLInputElement>();
 
     const syncAria = (el: HTMLInputElement, announce = false) => {
@@ -190,7 +196,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
             {serverError && <Notice tone="bad">{serverError}</Notice>}
 
-            <button type="submit" disabled={loading} className="btn btn-amber w-full text-base">
+            <button type="submit" disabled={loading || !ready} className="btn btn-amber w-full text-base">
               {loading ? "One moment…" : isRegister ? "Create account" : "Sign in"}
             </button>
           </form>

@@ -3,7 +3,7 @@ import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
-import { httpAi, type Ai } from "./assistant/model.js";
+import { httpAi, inLine, type Ai } from "./assistant/model.js";
 import { EvmAdapter } from "./chain/evmAdapter.js";
 import type { ChainAdapter } from "./chain/types.js";
 import { config } from "./config/env.js";
@@ -97,7 +97,7 @@ export async function buildGatewayApp(deps: GatewayAppDeps): Promise<GatewayApp>
   });
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "Not found" }));
 
-  const ai = deps.ai ?? (config.ai && httpAi(config.ai));
+  const ai = deps.ai ?? (config.ai && inLine(httpAi(config.ai)));
   await registerRoutes(app, { db: deps.db, chain, worker, ws, ai });
   await registerSdkRoutes(app);
   app.get("/v1/connect", { websocket: true }, (socket: WebSocket) => {

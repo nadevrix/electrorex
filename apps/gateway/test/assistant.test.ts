@@ -4,7 +4,7 @@ import { languageOf } from "../src/assistant/language.js";
 import { sampleMachines } from "./machines.js";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { AiUnavailableError, firstOf, type ChatAnswer, type ChatRequest } from "../src/assistant/model.js";
+import { AiUnavailableError, firstOf, httpAi, inLine, type ChatAnswer, type ChatRequest } from "../src/assistant/model.js";
 import { config } from "../src/config/env.js";
 import { checkMachine, viewMachine } from "../src/machine/index.js";
 import { MACHINE_BOARDS } from "../src/machine/parts.js";
@@ -147,6 +147,89 @@ describe("assistant", () => {
     assert.match(told[1]!, /at least one rule/);
   });
 
+  it("keeps the machines that a board had, to go back to one of them", async () => {
+    const { device } = await createServerWithDevice(gw.app, ana, { server: "Versions", device: "Kiosk 2" });
+    const url = `/v1/devices/${device.id}/machine`;
+    const put = async (machine: object) => assert.equal((await api(gw.app, "POST", url, { token: ana, body: machine })).status, 200);
+    const read = async () => {
+      const { view, earlier } = (await api(gw.app, "GET", url, { token: ana })).body;
+      return [view?.machine.title ?? null, earlier.map((v: { machine: { title: string } }) => v.machine.title)];
+    };
+    const named = (title: string) => ({ ...SODA, title });
+    assert.deepEqual(await read(), [null, []]);
+    await put(named("One"));
+    await put(named("Two"));
+    await put(named("Three"));
+    assert.deepEqual(await read(), ["Three", ["Two", "One"]]);
+    const { earlier } = (await api(gw.app, "GET", url, { token: ana })).body;
+    assert.deepEqual(earlier[1].rules, [{ when: "When someone pays 0.001 ETH", then: ["turn on Dispenser for 2 s"] }]);
+    await put(earlier[1].machine);
+    assert.deepEqual(await read(), ["One", ["Three", "Two"]]);
+    await put(named("One"));
+    assert.deepEqual(await read(), ["One", ["Three", "Two"]]);
+
+    // Writing the address that was missing is not another machine; changing it afterwards is.
+    const pays = (to: string) => ({ ...named("Pays"), rules: [{ when: SODA.rules[0]!.when, then: [...SODA.rules[0]!.then, { do: "pay", to, who: "Shop", amount: "0.001" }] }] });
+    await put(pays(""));
+    await put(pays(`0x${"11".repeat(20)}`));
+    assert.deepEqual(await read(), ["Pays", ["One", "Three", "Two"]]);
+    await put(pays(`0x${"22".repeat(20)}`));
+    assert.deepEqual(await read(), ["Pays", ["Pays", "One", "Three", "Two"]]);
+
+    for (let i = 0; i < 25; i++) await put(named(`M${i}`));
+    assert.equal((await read())[1].length, 19);
+    assert.equal((await api(gw.app, "GET", url, { token: bob })).status, 404);
+  });
+
+  it("offers a ready machine without asking the model, and remembers it", async () => {
+    script = [];
+    asked.length = 0;
+    const { body, status } = await api(gw.app, "POST", "/v1/assistant", { token: ana, body: { message: "A soda machine", machine: SODA } });
+    assert.deepEqual([status, asked.length, body.messages[1].proposal.machine.title], [200, 0, "Soda machine"]);
+    assert.equal((await api(gw.app, "POST", "/v1/assistant", { token: ana, body: { message: "x", machine: { ...SODA, rules: [] } } })).status, 400);
+    script = [{ content: "Done." }];
+    await say("add a light");
+    assert.ok(JSON.stringify(asked[0]).includes("Soda machine"));
+  });
+
+  it("puts the questions in line when the model is busy, and answers them in order", async () => {
+    let free = 2;
+    const order: string[] = [];
+    const opens = Date.now() + 300;
+    const model = async (r: ChatRequest) => {
+      const name = String(r.messages[0]!.content);
+      if (Date.now() < opens && free-- <= 0) throw new AiUnavailableError(false, "busy", Math.max(20, opens - Date.now()));
+      order.push(name);
+      return { content: name, toolCalls: [] };
+    };
+    const ask = inLine(model);
+    const names = ["a", "b", "c", "d", "e"];
+    const answers = await Promise.all(names.map((n) => ask({ messages: [{ role: "user", content: n }] } as never)));
+    assert.deepEqual([answers.map((a) => a.content), order], [names, names]);
+
+    // Nobody waits for something that will not come back soon.
+    await assert.rejects(inLine(async () => { throw new AiUnavailableError(true, "no credit"); })({} as never), (err: AiUnavailableError) => err.usedUp);
+    await assert.rejects(inLine(async () => { throw new AiUnavailableError(false, "busy", 60_000); }, 100)({} as never), AiUnavailableError);
+  });
+
+  it("tells a busy service from one without credit", async () => {
+    const real = globalThis.fetch;
+    const ask = async (status: number, body: string, headers: Record<string, string> = {}) => {
+      globalThis.fetch = async () => new Response(body, { status, headers });
+      const err = await httpAi({ url: "http://model", key: "k", model: "m" })({} as never).then(() => null, (e: AiUnavailableError) => e);
+      return [err!.usedUp, err!.retryInMs];
+    };
+    try {
+      assert.deepEqual(await ask(429, "Rate limit exceeded; retry later", { "retry-after": "13" }), [false, 13_250]);
+      assert.deepEqual(await ask(429, "You exceeded your current quota"), [true, undefined]);
+      assert.deepEqual(await ask(402, "Add funds"), [true, undefined]);
+      assert.deepEqual(await ask(403, ""), [true, undefined]);
+      assert.deepEqual(await ask(500, "oops"), [false, undefined]);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
   it("shows a machine to the API keys of its project only", async () => {
     const other = await createServerWithDevice(gw.app, ana, { server: "Other", device: "Door" });
     const keyOf = async (project: string) => (await api(gw.app, "POST", `/v1/servers/${project}/api-keys`, { token: ana, body: { name: "k" } })).body.apiKey as string;
@@ -171,7 +254,10 @@ describe("assistant", () => {
     const empty = async () => { throw new AiUnavailableError(true, "none left"); };
     const works = async () => ({ content: "Hello", toolCalls: [] });
     assert.equal((await firstOf(empty, works)({} as never)).content, "Hello");
-    await assert.rejects(firstOf(empty, empty)({} as never), AiUnavailableError);
+    await assert.rejects(firstOf(empty, empty)({} as never), (err: AiUnavailableError) => err.usedUp);
+    // One of them is only busy: it is worth trying again in a minute.
+    const busy = async () => { throw new AiUnavailableError(false, "too fast"); };
+    await assert.rejects(firstOf(busy, empty)({} as never), (err: AiUnavailableError) => !err.usedUp);
   });
 
   it("stops asking after a few turns", async () => {

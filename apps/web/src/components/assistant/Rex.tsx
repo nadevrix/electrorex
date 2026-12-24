@@ -7,6 +7,7 @@ import { ProposalCard } from "@/components/assistant/ProposalCard";
 import { Notice } from "@/components/ui";
 import { apiFetch, errorMessage, getToken } from "@/lib/api";
 import type { AssistantMessage, Proposal } from "@/lib/assistant";
+import { EXAMPLES, type Machine } from "@/lib/machine";
 
 interface RexContext {
   /** False on a server without a model: then nothing of the assistant is shown. */
@@ -17,8 +18,10 @@ interface RexContext {
 const Context = createContext<RexContext>({ available: false, ask: () => undefined });
 export const useRex = () => useContext(Context);
 
-const STARTERS = ["A soda machine that takes crypto and coins", "A door that opens when someone pays 1 USDC", "Water my plants when the soil is dry", "A dinosaur that buys its own dinner"];
-const FOR_A_BOARD = ["What is this board doing?", "Why did the last payment fail?", "Add a light that turns on when it is paid", "Let it spend at most 0.01 ETH a day"];
+type Starter = { ask: string; machine?: Machine };
+/** They bring their machine, so they work even when the model has no answers left. */
+const READY: Starter[] = EXAMPLES.map(({ ask, machine }) => ({ ask, machine }));
+const FOR_A_BOARD: Starter[] = ["What is this board doing?", "Why did the last payment fail?", "Add a light that turns on when it is paid", "Let it spend at most 0.01 ETH a day"].map((ask) => ({ ask }));
 
 function Face({ className = "" }: { className?: string }) {
   return <img src="/art/rex-face.webp" alt="" width={192} height={192} className={className} />;
@@ -50,19 +53,27 @@ export function RexProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined); // the dashboard works the same without it
   }, []);
 
+  /** After a while, whoever waits deserves to know why. */
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!waiting) return setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 9000);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+
   const busy = useRef(false);
   const send = useCallback(
-    async (message: string) => {
+    async (message: string, machine?: Machine) => {
       if (busy.current || !message.trim()) return;
       busy.current = true;
       setWaiting(message.trim());
       setError(null);
       try {
-        const r = await apiFetch<{ messages: AssistantMessage[] }>("/v1/assistant", { method: "POST", body: JSON.stringify({ message: message.trim(), ...(board && { board }) }) });
+        const r = await apiFetch<{ messages: AssistantMessage[] }>("/v1/assistant", { method: "POST", body: JSON.stringify({ message: message.trim(), ...(board && { board }), ...(machine && { machine }) }) });
         setMessages((old) => [...old, ...r.messages]);
       } catch (err) {
         setError(errorMessage(err, "Rex did not answer. Try again."));
-        setText((now) => now || message.trim()); // so nobody has to write it again
+        if (!machine) setText((now) => now || message.trim()); // so nobody has to write it again
       } finally {
         busy.current = false;
         setWaiting(null);
@@ -110,7 +121,7 @@ export function RexProvider({ children }: { children: ReactNode }) {
 
   const lastMachine = messages.filter((m) => m.proposal?.type === "machine").at(-1)?.id;
   const context = useMemo(() => ({ available, ask }), [available, ask]);
-  const starters = board ? FOR_A_BOARD : STARTERS;
+  const starters = board && !error ? FOR_A_BOARD : READY;
 
   return (
     <Context.Provider value={context}>
@@ -163,17 +174,17 @@ export function RexProvider({ children }: { children: ReactNode }) {
                   {waiting}
                 </p>
                 <p className="rex-says text-ink-soft">
-                  <span className="rex-dots">Rex is thinking</span>
+                  <span className="rex-dots">{slow ? "This takes longer than usual, but your question is in line" : "Rex is thinking"}</span>
                 </p>
               </>
             )}
             {error && <Notice tone="bad">{error}</Notice>}
-            {messages.length === 0 && !waiting && (
+            {(messages.length === 0 || error) && !waiting && (
               <ul className="mt-5 grid gap-2.5">
                 {starters.map((s) => (
-                  <li key={s}>
-                    <button type="button" className="rex-starter" onClick={() => void send(s)}>
-                      {s}
+                  <li key={s.ask}>
+                    <button type="button" className="rex-starter" onClick={() => void send(s.ask, s.machine)}>
+                      {s.ask}
                     </button>
                   </li>
                 ))}

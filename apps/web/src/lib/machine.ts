@@ -33,16 +33,25 @@ export interface MachineView {
   missing: Array<{ rule: number; step: number; field: "to" | "contract" | "collection"; who: string }>;
 }
 
+/** A machine that a board had before. */
+export interface EarlierMachine {
+  id: string;
+  since: string;
+  machine: Machine;
+  rules: MachineView["rules"];
+}
+
 const part = (id: string, kind: string, label: string, drives?: string): Part => ({ id, kind, label, ...(drives && { drives }) });
 const on = (id: string, seconds?: number): Step => ({ do: "turn_on", part: id, ...(seconds && { seconds }) });
 
 /** Ready machines to start from. None of them asks the assistant anything. */
-export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "meter"; name: string; body: string; machine: Machine }> = [
+export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "meter"; name: string; body: string; ask: string; machine: Machine }> = [
   {
     id: "soda",
     art: "shop",
     name: "A machine that sells",
     body: "It gets paid and hands over a soda.",
+    ask: "A soda machine that takes crypto and coins",
     machine: {
       title: "Soda machine",
       board: "ESP32",
@@ -58,6 +67,7 @@ export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "m
     art: "dino",
     name: "A dinosaur that buys its dinner",
     body: "Press the button: it pays the shop and eats.",
+    ask: "A dinosaur that buys its own dinner",
     machine: {
       title: "Hungry dinosaur",
       board: "ESP32",
@@ -70,6 +80,7 @@ export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "m
     art: "barrier",
     name: "A parking that charges",
     body: "The barrier goes up when someone pays.",
+    ask: "A parking barrier that opens when someone pays",
     machine: {
       title: "Parking",
       board: "ESP32",
@@ -85,6 +96,7 @@ export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "m
     art: "meter",
     name: "A garden that waters itself",
     body: "It watches the soil and writes it on Arbitrum.",
+    ask: "Water my plants when the soil is dry",
     machine: {
       title: "Garden",
       board: "ESP32",

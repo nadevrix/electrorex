@@ -38,7 +38,7 @@ export function CodePage({ signedIn }: { signedIn: boolean }) {
           </>
         }
       >
-        <ConnectSteps kind={kind} credentials={{ gatewayUrl, route: "you/my-project/my-board", secret: "sec_live_...", projectKey: "srv_live_..." }} />
+        <ConnectSteps kind={kind} credentials={{ gatewayUrl, route: "you/my-project/my-board", secret: "sec_live_...", projectKey: "srv_live_...", sample: true }} />
       </Panel>
     </div>
   );

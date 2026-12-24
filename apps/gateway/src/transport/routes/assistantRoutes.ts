@@ -3,10 +3,11 @@ import { answer, type AssistantMessage } from "../../assistant/assistant.js";
 import { AiUnavailableError, type Ai } from "../../assistant/model.js";
 import { config } from "../../config/env.js";
 import type { DbClient } from "../../infra/db.js";
-import { checkMachine, viewMachine, type Machine } from "../../machine/index.js";
+import { checkMachine, completes, describeRules, viewMachine, type Machine } from "../../machine/index.js";
 import { createRequireAuth, HttpError, requireOwner } from "../authMiddleware.js";
 
 const SHOWN = 40;
+const VERSIONS_KEPT = 20;
 
 /** Machines described with data, and the assistant that writes those descriptions (docs/04-platform-api.md). */
 export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: { db: DbClient; ai: Ai | null }): Promise<void> {
@@ -30,17 +31,35 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
       req.auth!.scopedServerId ?? null, // an API key sees its project only
     ]);
     if (!rows[0]) throw new HttpError(404, "Device not found");
-    return { view: rows[0].machine && viewMachine(rows[0].machine) };
+    const { rows: earlier } = await db.query<{ id: string; machine: Machine; since: Date }>(
+      `SELECT v.id::text, v.machine, v.since FROM machine_versions v JOIN devices d ON d.id = v.device_ref
+       WHERE d.id::text = $1 AND v.machine IS DISTINCT FROM d.machine ORDER BY v.id DESC`,
+      [(req.params as { id: string }).id]
+    );
+    return { view: rows[0].machine && viewMachine(rows[0].machine), earlier: earlier.map((v) => ({ ...v, rules: describeRules(v.machine) })) };
   });
 
   app.post("/v1/devices/:id/machine", auth, async (req) => {
     requireOwner(req, "change what a board does");
     const { id } = req.params as { id: string };
-    const { rows } = await db.query<{ chip_type: string }>("SELECT chip_type FROM devices WHERE id::text = $1 AND user_id = $2", [id, req.auth!.userId]);
+    const { rows } = await db.query<{ chip_type: string; machine: Machine | null }>("SELECT chip_type, machine FROM devices WHERE id::text = $1 AND user_id = $2", [id, req.auth!.userId]);
     if (!rows[0]) throw new HttpError(404, "Device not found");
     const chip = rows[0].chip_type === "LINUX" ? "RASPBERRY_PI" : rows[0].chip_type;
     const machine = checked({ ...(req.body as object), board: chip });
-    await db.query("UPDATE devices SET machine = $2 WHERE id = $1", [id, JSON.stringify(machine)]);
+    // The one it had stays in the list, unless this is the same one with its addresses written.
+    const old = rows[0].machine;
+    const replaced = old && completes(machine, old) ? JSON.stringify(old) : null;
+    await db.query(
+      `WITH now AS (UPDATE devices SET machine = $2::jsonb WHERE id = $1::uuid RETURNING id),
+            again AS (DELETE FROM machine_versions WHERE device_ref = $1::uuid AND machine IN ($2::jsonb, $3::jsonb))
+       INSERT INTO machine_versions (device_ref, machine) SELECT id, $2::jsonb FROM now`,
+      [id, JSON.stringify(machine), replaced]
+    );
+    await db.query(
+      `DELETE FROM machine_versions WHERE device_ref = $1::uuid
+         AND id NOT IN (SELECT id FROM machine_versions WHERE device_ref = $1::uuid ORDER BY id DESC LIMIT ${VERSIONS_KEPT})`,
+      [id]
+    );
     return { view: viewMachine(machine) };
   });
 
@@ -64,7 +83,7 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
     requireOwner(req, "talk to the assistant");
     if (!ai) throw new HttpError(503, "This server has no assistant. Everything else works.");
     const { userId } = req.auth!;
-    const body = (req.body ?? {}) as { message?: unknown; board?: unknown };
+    const body = (req.body ?? {}) as { message?: unknown; board?: unknown; machine?: unknown };
     const message = typeof body.message === "string" ? body.message.trim() : "";
     if (!message || message.length > 1000) throw new HttpError(400, "Write a message of up to 1000 characters.");
     const { rows } = await db.query<{ n: string }>(
@@ -73,14 +92,17 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
     );
     if (Number(rows[0]!.n) >= config.assistantMessagesPerDay) throw new HttpError(429, "That is all for today: you can write to Rex again tomorrow. Everything else works.");
 
-    const history = await conversation(req);
-    let result;
+    let result: Awaited<ReturnType<typeof answer>>;
     try {
-      result = await answer({ db, ai, userId, history, message, ...(typeof body.board === "string" && { openBoardId: body.board }) });
+      result =
+        body.machine !== undefined
+          ? // One of the ready machines: the model has nothing to think, and from here on it knows about it.
+            { content: "I have this one ready. Try it here, and tell me what you would change.", proposal: { type: "machine", board: null, machine: checked(body.machine) } }
+          : await answer({ db, ai, userId, history: await conversation(req), message, ...(typeof body.board === "string" && { openBoardId: body.board }) });
     } catch (err) {
       if (!(err instanceof AiUnavailableError)) throw err;
       req.log.error({ err: err.message }, "assistant");
-      throw new HttpError(503, err.usedUp ? "Rex has used up the free answers of today. It comes back tomorrow. Until then, start from one of the ready ideas in Add a board: they work without it." : "Rex did not answer. Try again in a moment.");
+      throw new HttpError(503, err.usedUp ? "Rex has used up the free answers of today. It comes back tomorrow. The ready machines work without it." : "Rex did not answer. Try again in a moment.");
     }
     // Both together: a question without its answer would confuse the next one.
     const { rows: saved } = await db.query<AssistantMessage>(
