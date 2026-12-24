@@ -149,6 +149,7 @@ pnpm test:cut      # stops the server in the middle of a payment: it is paid onc
 | `apps/gateway` | The backend: API, limits, keys and transactions |
 | `apps/web` | The website, the dashboard and the 3D scene |
 | `apps/cloudflare` | What runs the gateway and the website on Cloudflare |
+| `apps/ai-bridge` | The step between the gateway and the model of Rex, in Neon Functions |
 | `contracts` | The account of each board, the rules of its owner, and a demo store |
 | `packages/sdk-arduino` | The SDK of the board, for ESP32, ESP8266 and Arduino |
 | `packages/sdk-python` | The same SDK for Raspberry Pi, and a USB bridge |

@@ -14,6 +14,7 @@
 ## 2. Publicación
 
 - **Cloudflare** para todo: la web en Pages (`electrorex.pages.dev`) y el gateway en un Worker con un Durable Object, que mantiene abiertas las conexiones de las placas. **Neon** para la base de datos.
+- **El puente de Rex** (`apps/ai-bridge`) es una función de Neon, `rexbridge`. Existe porque Adaption rechaza lo que sale de Cloudflare. No guarda la key: solo deja pasar la que coincide con `KEY_SHA256`, así que al cambiar de key hay que cambiar también esa huella. `AI_URL` es la dirección del puente.
 - **No se duerme.** Cuando no pasa nada, el gateway descansa sin cortar las conexiones ni gastar base de datos, y despierta con el primer pedido.
 - **Todo lo importante vive en la base.** El gateway puede apagarse en cualquier momento: al volver, sigue los pagos desde lo que quedó anotado.
 - **Un pago se firma y se anota antes de enviarlo.** Si el servidor se corta en el medio, se vuelve a enviar la misma transacción firmada, así que nunca se paga dos veces.
