@@ -1,4 +1,4 @@
--- Electrorex gateway schema (v2). Applied by src/infra/migrate.ts inside a transaction.
+-- Electrorex gateway schema (v2). Applied by src/infra/db.ts inside a transaction.
 
 CREATE TABLE users (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

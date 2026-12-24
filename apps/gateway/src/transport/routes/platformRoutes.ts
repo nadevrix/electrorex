@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { formatEther, isAddress, parseEther, type Abi, type Address, type Hex } from "viem";
 import { computeDeviceId } from "../../chain/typedData.js";
+import { PermanentChainError } from "../../chain/evmAdapter.js";
 import type { ChainAdapter, SigningMode } from "../../chain/types.js";
 import { CHAIN_CONFIGS, CHAIN_KEYS, config, enabledChains, GATEWAY_VERSION, parseChainKey, type SupportedChainKey } from "../../config/env.js";
 import { decryptText, encryptText, randomToken, sha256Hex } from "../../infra/crypto.js";
@@ -584,12 +585,17 @@ export async function registerPlatformRoutes(
       if (typeof body.amountWei !== "string" || !/^\d+$/.test(body.amountWei)) throw new HttpError(400, "amountWei must be a decimal string.");
       amount = BigInt(body.amountWei);
     }
-    const wd = await chain.withdrawNative({
-      chain: parseChainKey(device.chain),
-      encryptedPrivateKey: device.encrypted_private_key,
-      destination: body.destination as Address,
-      amountWei: amount,
-    });
+    const wd = await chain
+      .withdrawNative({
+        chain: parseChainKey(device.chain),
+        encryptedPrivateKey: device.encrypted_private_key,
+        destination: body.destination as Address,
+        amountWei: amount,
+      })
+      .catch((err) => {
+        // "The wallet has no ETH" is for the person to read, not a failure of ours.
+        throw err instanceof PermanentChainError ? new HttpError(400, err.message) : err;
+      });
     return { ok: true, txHash: wd.txHash, amountWei: wd.amountWei.toString(), ethFormatted: (Number(wd.amountWei) / 1e18).toString(), explorerUrl: wd.explorerUrl };
   });
 
@@ -671,7 +677,8 @@ export async function registerPlatformRoutes(
        ON CONFLICT (server_id, contract_address) DO UPDATE
          SET name = EXCLUDED.name, abi_json = EXCLUDED.abi_json, allowed_functions = EXCLUDED.allowed_functions, is_active = true
        RETURNING id, name, chain, contract_address, allowed_functions, is_active, created_at`,
-      [req.auth!.userId, server.id, name, server.chain, body.contractAddress, JSON.stringify(body.abi), allowed]
+      // One spelling for each address, so approving it again replaces the earlier approval instead of adding another.
+      [req.auth!.userId, server.id, name, server.chain, String(body.contractAddress).toLowerCase(), JSON.stringify(body.abi), allowed]
     );
     return reply.code(201).send({ contract: rows[0] });
   });

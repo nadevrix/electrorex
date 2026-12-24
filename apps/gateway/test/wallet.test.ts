@@ -254,6 +254,18 @@ describe("device wallet", () => {
     assert.equal((await post("call", buy)).status, 403);
   });
 
+  it("counts a contract approved twice as one, however its address is written", async () => {
+    const contracts = `/v1/servers/${board.server.slug}/contracts`;
+    const abi = parseAbi(["function buy(uint256) payable", "function refund(uint256)"]);
+    const written = ["0x00000000000000000000000000000000000AbCdE", "0x00000000000000000000000000000000000abcde"];
+    await api(ctx.app, "POST", contracts, { token, body: { name: "Shop", contractAddress: written[0], abi } });
+    // Approved again with fewer functions: the earlier, wider approval must not stay in force.
+    await api(ctx.app, "POST", contracts, { token, body: { name: "Shop", contractAddress: written[1], abi, allowedFunctions: ["buy"] } });
+    const list = (await api(ctx.app, "GET", contracts, { token })).body.contracts.filter((c: any) => c.contract_address.toLowerCase() === written[1]);
+    assert.equal(list.length, 1);
+    assert.deepEqual(list[0].allowed_functions, ["buy"]);
+  });
+
   it("does not send what was waiting when the owner stopped the board or closed its wallet", async () => {
     const url = `/v1/devices/${board.device.id}`;
     const sent = () => chain.jobs.filter((j) => j.route === board.device.route).length;
