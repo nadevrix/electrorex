@@ -71,20 +71,18 @@ Las redes salen de una sola lista, `apps/gateway/src/config/networks.ts`. Para s
 
 1. Agregarla a esa lista: nombre, RPC, explorador y tokens conocidos.
 2. Agregarla a `contracts/hardhat.config.ts` y publicar con `scripts/deploy.ts`.
-3. Definir sus variables, derivadas del nombre: `arbitrum-sepolia` → `REGISTRY_ADDRESS_ARBITRUM_SEPOLIA`, `DEVICE_ACCOUNT_ADDRESS_ARBITRUM_SEPOLIA` y `ARBITRUM_SEPOLIA_RPC_URL`.
-
-4. Nombrarla en `ENABLED_CHAINS`. Tener los contratos no alcanza: una red se abre solo cuando alguien la nombra.
+3. Definir sus variables, derivadas del nombre: `arbitrum-sepolia` → `REGISTRY_ADDRESS_ARBITRUM_SEPOLIA`, `DEVICE_ACCOUNT_ADDRESS_ARBITRUM_SEPOLIA` y `ARBITRUM_SEPOLIA_RPC_URL`. Una red que no es la principal se abre cuando sus dos direcciones están escritas ahí.
 
 La red necesita EIP-7702. Una placa conserva su dirección en todas, y los SDK no cambian: la placa no sabe en qué red está.
 
 ## 8. Abrir Arbitrum One
 
-El panel muestra las dos redes: `Testnet` funciona y `Mainnet` dice `Soon` hasta que el gateway la abre. Abrirla es dinero real, así que son pasos a propósito:
+El panel muestra las dos redes: `Testnet` funciona y `Mainnet` dice `Soon`. Todo lo demás ya está hecho para las dos: el interruptor, los proyectos por red y los límites. **Lo único que falta en Mainnet son sus contratos.**
 
-1. Hacer lo de "Antes de manejar dinero real" (§2): llaves en un KMS y contratos auditados.
-2. Publicar: `DEPLOYER_PRIVATE_KEY=0x... pnpm --filter @electrorex/contracts deploy:arbitrum`. Queda `contracts/deployments/arbitrumOne.json`.
-3. Cargar con ETH de Arbitrum One la cuenta del relayer.
-4. Poner `ENABLED_CHAINS=arbitrum-one` y publicar. En Cloudflare, además, sumar ese archivo en `apps/cloudflare/gateway/src/files.ts`.
-5. `GET /health` tiene que listar `arbitrum-one` en `enabledChains`. Desde ahí el interruptor del panel deja elegirla, y cada proyecto nuevo se crea en la red elegida.
+1. Publicarlos: `DEPLOYER_PRIVATE_KEY=0x... pnpm --filter @electrorex/contracts deploy:arbitrum`. Cuesta ETH real de Arbitrum One. Las dos direcciones quedan en `contracts/deployments/arbitrumOne.json`.
+2. Escribir esas dos direcciones en `apps/cloudflare/gateway/wrangler.jsonc` (`REGISTRY_ADDRESS_ARBITRUM_ONE` y `DEVICE_ACCOUNT_ADDRESS_ARBITRUM_ONE`, que hoy están vacías) y publicar con `pnpm deploy:cloudflare`. En tu computadora van en `.env`.
+3. Cargar con ETH de Arbitrum One la cuenta del relayer, que paga el gas.
 
-Si falta un contrato o la red está mal escrita, el gateway no arranca y dice por qué.
+Desde ahí `GET /health` lista `arbitrum-one` en `enabledChains`, el interruptor deja elegirla y cada proyecto nuevo se crea en la red elegida. Con una sola de las dos direcciones, el gateway no arranca y dice cuál falta: una red nunca queda abierta a medias.
+
+Antes de poner dinero real conviene hacer lo de §2: llaves en un KMS y contratos auditados.

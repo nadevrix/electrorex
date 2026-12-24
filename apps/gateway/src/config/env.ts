@@ -103,25 +103,26 @@ export function parseChainKey(raw?: string | null): SupportedChainKey {
 }
 
 /**
- * Networks opened besides the default one, from ENABLED_CHAINS. A network is never opened by accident:
- * it has to be named, and both of its contracts have to be deployed. Until then the dashboard shows it as "Soon".
+ * Networks opened besides the default one. A network opens when the addresses of its two contracts are
+ * written in the settings (REGISTRY_ADDRESS_… and DEVICE_ACCOUNT_ADDRESS_…): placing the contracts is all it
+ * takes, and nothing else opens it. Until then the dashboard shows it as "Soon". One address without the
+ * other is a mistake, and the gateway says so instead of starting.
  */
 function extraChains(): SupportedChainKey[] {
-  const named = (env.ENABLED_CHAINS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  for (const key of named) {
-    if (!isChainKey(key)) throw new Error(`ENABLED_CHAINS: '${key}' is not a known network. Use ${CHAIN_KEYS.join(" or ")}.`);
-    const net = CHAIN_CONFIGS[key];
-    if (!net.registryAddress || !net.accountImplAddress) {
-      throw new Error(`ENABLED_CHAINS: ${net.name} has no contracts yet. Deploy them, or set REGISTRY_ADDRESS_ and DEVICE_ACCOUNT_ADDRESS_ for it.`);
+  return CHAIN_KEYS.filter((key) => {
+    const suffix = key.toUpperCase().replace(/-/g, "_");
+    const registry = (env[`REGISTRY_ADDRESS_${suffix}`] ?? "").trim();
+    const account = (env[`DEVICE_ACCOUNT_ADDRESS_${suffix}`] ?? "").trim();
+    if (!registry && !account) return false;
+    const net = NETWORKS[key];
+    if (!address(registry) || !address(account)) {
+      throw new Error(`${net.name} needs both REGISTRY_ADDRESS_${suffix} and DEVICE_ACCOUNT_ADDRESS_${suffix}, each an address of 0x and 40 characters.`);
     }
-  }
-  return named as SupportedChainKey[];
+    return true;
+  });
 }
 
-/** Networks on which new projects may be created: the default one, and those opened in ENABLED_CHAINS. */
+/** Networks on which new projects may be created: the default one, and those whose contracts are in the settings. */
 export function enabledChains(): SupportedChainKey[] {
   return CHAIN_KEYS.filter((k) => k === config.defaultChain || config.extraChains.includes(k));
 }

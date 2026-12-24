@@ -21,7 +21,12 @@
   "vars": {
     "NODE_ENV": "production",
     "DEFAULT_CHAIN": "arbitrum-sepolia",
-    "ARBITRUM_SEPOLIA_RPC_URL": "https://sepolia-rollup.arbitrum.io/rpc,https://arbitrum-sepolia-rpc.publicnode.com"
+    "ARBITRUM_SEPOLIA_RPC_URL": "https://sepolia-rollup.arbitrum.io/rpc,https://arbitrum-sepolia-rpc.publicnode.com",
+    // Mainnet. While these two are empty the dashboard shows Arbitrum One as "Soon". To open it, deploy the
+    // contracts there (pnpm --filter @electrorex/contracts deploy:arbitrum), write their addresses here and publish.
+    "ARBITRUM_ONE_RPC_URL": "https://arb1.arbitrum.io/rpc",
+    "REGISTRY_ADDRESS_ARBITRUM_ONE": "",
+    "DEVICE_ACCOUNT_ADDRESS_ARBITRUM_ONE": ""
   },
   "dev": { "ip": "127.0.0.1", "port": 8787, "inspector_port": 0 }
 }

@@ -59,20 +59,20 @@ describe("settings", () => {
     assert.equal(start({ NODE_ENV: "development" }).status, 0);
   });
 
-  it("opens another network only when it is named and its contracts are deployed", () => {
+  it("opens another network when its two contracts are written in the settings, and only then", () => {
     const start = (env: Record<string, string>) =>
       spawnSync(process.execPath, ["--import", "tsx", "-e", 'const { enabledChains } = await import("./src/config/env.ts"); console.log(enabledChains().join(","))'], {
         env: { PATH: process.env.PATH, NODE_ENV: "development", ...env },
         encoding: "utf8",
       });
     const contracts = { REGISTRY_ADDRESS_ARBITRUM_ONE: `0x${"11".repeat(20)}`, DEVICE_ACCOUNT_ADDRESS_ARBITRUM_ONE: `0x${"22".repeat(20)}` };
+    // Without them it stays closed: the dashboard shows it as "Soon".
     assert.equal(start({}).stdout.trim(), "arbitrum-sepolia");
-    // Having the contracts is not enough: the network has to be named.
-    assert.equal(start(contracts).stdout.trim(), "arbitrum-sepolia");
-    assert.equal(start({ ...contracts, ENABLED_CHAINS: "arbitrum-one" }).stdout.trim(), "arbitrum-sepolia,arbitrum-one");
-    assert.match(start({ ENABLED_CHAINS: "arbitrum-one" }).stderr, /Arbitrum One has no contracts yet/);
-    assert.match(start({ ...contracts, REGISTRY_ADDRESS_ARBITRUM_ONE: "", ENABLED_CHAINS: "arbitrum-one" }).stderr, /has no contracts yet/);
-    assert.match(start({ ENABLED_CHAINS: "arbitrum-two" }).stderr, /not a known network/);
+    // Placing the two contracts is all it takes.
+    assert.equal(start(contracts).stdout.trim(), "arbitrum-sepolia,arbitrum-one");
+    // One without the other, or something that is not an address, is a mistake and not a network half open.
+    assert.match(start({ ...contracts, REGISTRY_ADDRESS_ARBITRUM_ONE: "" }).stderr, /Arbitrum One needs both/);
+    assert.match(start({ ...contracts, DEVICE_ACCOUNT_ADDRESS_ARBITRUM_ONE: "0x1234" }).stderr, /Arbitrum One needs both/);
     assert.match(start({ DEFAULT_CHAIN: "arbitrum" }).stderr, /not a known network/);
   });
 });
