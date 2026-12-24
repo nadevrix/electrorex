@@ -5,19 +5,18 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { Thing } from "@/components/Thing";
 import { PageHead } from "@/components/ui";
 import type { ThingName } from "@/lib/art";
+import { T } from "@/lib/i18n";
 
 export const metadata: Metadata = { title: "Help" };
 
+/** Questions and answers in English. A plain answer is translated where it is shown; one with a link brings its own <T>. */
 const TOPICS: Array<[ThingName, string, ReactNode]> = [
   [
     "esp32",
     "Where do I start?",
-    <>
-      <Link href="/dashboard/boards/new" className="link">
-        Add a board
-      </Link>
-      , follow its Connect steps, and load its wallet with a little test ETH. After that, one line of code is enough to pay for something.
-    </>,
+    <T values={{ a: <Link href="/dashboard/boards/new" className="link" /> }}>
+      {"<a>Add a board</a>, follow its Connect steps, and load its wallet with a little test ETH. After that, one line of code is enough to pay for something."}
+    </T>,
   ],
   ["key", "Who keeps the wallet's key?", "We do, encrypted. The board only has a secret that proves who it is. If you lose the board, replace the secret and the money stays where it is."],
   [
@@ -61,13 +60,13 @@ const TOPICS: Array<[ThingName, string, ReactNode]> = [
 export default function HelpPage() {
   return (
     <DashboardShell>
-      <PageHead title="Help" />
+      <PageHead title={<T>Help</T>} />
       <dl className="slab-card divide-y divide-stone-line px-5 sm:px-8">
         {TOPICS.map(([thing, question, answer]) => (
           <div key={question} className="grid grid-cols-[4rem_1fr] items-center gap-x-5 gap-y-1.5 py-5 sm:grid-cols-[6rem_1fr] md:grid-cols-[6rem_1fr_2fr] md:gap-x-8">
             <Thing name={thing} width={96} className="h-16 w-full sm:h-20" />
-            <dt className="text-lg font-extrabold leading-snug">{question}</dt>
-            <dd className="col-span-2 max-w-2xl leading-relaxed text-ink-soft md:col-span-1">{answer}</dd>
+            <dt className="text-lg font-extrabold leading-snug"><T>{question}</T></dt>
+            <dd className="col-span-2 max-w-2xl leading-relaxed text-ink-soft md:col-span-1">{typeof answer === "string" ? <T>{answer}</T> : answer}</dd>
           </div>
         ))}
       </dl>

@@ -4,8 +4,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Activity, CircleHelp, Code, Cpu, LogOut } from "lucide-react";
+import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { NetworkSwitch } from "@/components/NetworkSwitch";
 import { apiFetch, getToken, setToken } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { useNetwork } from "@/lib/network";
 
 const NAV = [
@@ -20,6 +22,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const { current: network, loaded } = useNetwork();
+  const t = useT();
 
   useEffect(() => {
     if (!getToken()) {
@@ -39,17 +42,17 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <div className="slab-quiet on-stone min-h-dvh pb-24 md:pb-12">
       <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-bone focus:px-4 focus:py-2">
-        Skip to content
+        {t("Skip to content")}
       </a>
       <header className="shell-bar slate relative z-30">
         <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
-          <Link href="/dashboard" aria-label="Electrorex, your boards" className="justify-self-start">
+          <Link href="/dashboard" aria-label={t("Electrorex, your boards")} className="justify-self-start">
             <img src="/assets/logo.svg" alt="" width={991} height={242} className="logo h-10 w-auto sm:h-11" />
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+          <nav aria-label={t("Main")} className="hidden items-center gap-1 md:flex">
             {NAV.map(({ href, label, matches }) => (
               <Link key={href} href={href} className="tab" aria-current={matches(pathname) ? "page" : undefined}>
-                {label}
+                {t(label)}
               </Link>
             ))}
           </nav>
@@ -57,7 +60,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             <span className="max-w-32 truncate text-[0.95rem] font-semibold text-bone-soft">{username}</span>
             <button type="button" onClick={signOut} className="btn btn-slate btn-sm">
               <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="max-sm:sr-only">Sign out</span>
+              <span className="max-sm:sr-only">{t("Sign out")}</span>
             </button>
           </div>
         </div>
@@ -70,18 +73,19 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           {!loaded
             ? null
             : !network.live
-            ? `This server is not connected to ${network.name} yet: you can set up your boards, but nothing will be sent.`
+            ? t("This server is not connected to {network} yet: you can set up your boards, but nothing will be sent.", { network: network.name })
             : network.testnet
-            ? `Test network (${network.name}): everything works, but the money is not real.`
-            : `${network.name}: the money is real.`}
+            ? t("Test network ({network}): everything works, but the money is not real.", { network: network.name })
+            : t("{network}: the money is real.", { network: network.name })}
         </p>
+        <LanguageSwitch className="ml-auto" />
       </div>
 
       <main id="content" className="relative z-10 mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
         {children}
       </main>
 
-      <nav aria-label="Main" className="slate fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/15 pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label={t("Main")} className="slate fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/15 pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.map(({ href, label, Icon, matches }) => (
           <Link
             key={href}
@@ -90,7 +94,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             className="flex min-h-16 flex-col items-center justify-center gap-1 text-[0.8rem] font-semibold text-bone-soft aria-[current=page]:text-amber-light"
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
-            {label}
+            {t(label)}
           </Link>
         ))}
       </nav>

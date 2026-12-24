@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useAction } from "@/lib/hooks";
+import { useT } from "@/lib/i18n";
 
 interface Props {
   trigger: ReactNode;
@@ -15,6 +16,7 @@ interface Props {
 
 /** Button that asks once more before doing something that cannot be undone. */
 export function ConfirmAction({ trigger, message, confirmLabel, onConfirm, danger = true, triggerClassName = "btn btn-stone btn-sm" }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { busy, error, run, setError } = useAction();
 
@@ -46,7 +48,7 @@ export function ConfirmAction({ trigger, message, confirmLabel, onConfirm, dange
           }
           className={`btn btn-sm ${danger ? "btn-rust" : "btn-amber"}`}
         >
-          {busy ? "Working…" : confirmLabel}
+          {busy ? t("Working…") : confirmLabel}
         </button>
         <button
           type="button"
@@ -57,7 +59,7 @@ export function ConfirmAction({ trigger, message, confirmLabel, onConfirm, dange
           }}
           className="btn btn-stone btn-sm"
         >
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </div>

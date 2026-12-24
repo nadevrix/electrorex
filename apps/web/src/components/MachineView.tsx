@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { MachineStage } from "@/components/MachineStage";
 import { Notice } from "@/components/ui";
 import { apiFetch, errorMessage } from "@/lib/api";
+import { translate, useT } from "@/lib/i18n";
 import type { Machine, MachineView } from "@/lib/machine";
 
 /** The wires and the program of a machine that is not saved anywhere yet. */
@@ -19,7 +20,7 @@ export function useMachineView(machine: Machine | null): { view: MachineView | n
     setError(null);
     apiFetch<MachineView>("/v1/machines/view", { method: "POST", body: key })
       .then((v) => !gone && setView(v))
-      .catch((err) => !gone && setError(errorMessage(err, "Could not prepare this machine.")));
+      .catch((err) => !gone && setError(errorMessage(err, translate("Could not prepare this machine."))));
     return () => {
       gone = true;
     };
@@ -27,7 +28,7 @@ export function useMachineView(machine: Machine | null): { view: MachineView | n
   return { view, error };
 }
 
-/** What a machine does, one sentence for each rule. */
+/** What a machine does, one sentence for each rule. The sentences come from the server, in English, and so does the word that joins them. */
 export function Rules({ rules, className = "" }: { rules: MachineView["rules"]; className?: string }) {
   return (
     <ol className={`space-y-3 leading-relaxed ${className}`}>
@@ -43,13 +44,14 @@ export function Rules({ rules, className = "" }: { rules: MachineView["rules"]; 
 /** The same machine, over everything and as large as the screen lets it be. */
 function Enlarged({ view, onClose }: { view: MachineView; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const t = useT();
   useEffect(() => dialog.current?.showModal(), []);
   return (
     // Escape closes this, and not also the panel that it was opened from.
     <dialog ref={dialog} className="stage-large" aria-label={view.machine.title} onClose={onClose} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
       <header className="flex items-center justify-between gap-3 py-1 pl-4 pr-1.5">
         <h2 className="min-w-0 truncate text-lg font-extrabold text-bone">{view.machine.title}</h2>
-        <button type="button" className="rex-icon flex-none" onClick={() => dialog.current?.close()} aria-label="Close" title="Close">
+        <button type="button" className="rex-icon flex-none" onClick={() => dialog.current?.close()} aria-label={t("Close")} title={t("Close")}>
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>

@@ -1,12 +1,13 @@
 import { Fragment, type ReactNode } from "react";
 import { Reveal } from "@/components/Reveal";
 import { Thing } from "@/components/Thing";
+import { T } from "@/lib/i18n";
 
 /** Code that writes itself line by line when it is reached. first is the place of its first line in the queue. */
 function Typed({ title, first, lines }: { title: string; first: number; lines: ReactNode[] }) {
   return (
     <div className="slate-card min-w-0 p-5 sm:p-7">
-      <h4 className="font-sans text-base font-bold text-bone-soft">{title}</h4>
+      <h4 className="font-sans text-base font-bold text-bone-soft"><T>{title}</T></h4>
       <pre className="code mt-3 whitespace-pre-wrap sm:text-[0.9rem]">
         <code>
           {lines.map((line, i) => (
@@ -23,7 +24,7 @@ function Typed({ title, first, lines }: { title: string; first: number; lines: R
   );
 }
 
-/** What each of the two boards of the film runs, and the coin that goes from one to the other. */
+/** What each of the two boards of the film runs, and the coin that goes from one to the other. The code is the same in every language. */
 export function TwoBoards() {
   return (
     <Reveal className="no-rise relative mt-7 grid gap-5 lg:grid-cols-2 lg:gap-12">

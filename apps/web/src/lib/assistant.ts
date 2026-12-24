@@ -1,4 +1,5 @@
 import { apiFetch } from "./api";
+import { translate, type Translate } from "./i18n";
 import type { Machine } from "./machine";
 import { currentNetworkKey } from "./network";
 import type { Board, ProjectSummary } from "./types";
@@ -29,7 +30,7 @@ const post = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: "PO
 export async function createWithMachine(machine: Machine, name = machine.title): Promise<string> {
   const chain = currentNetworkKey();
   const { servers } = await apiFetch<{ servers: ProjectSummary[] }>("/v1/servers");
-  const slug = servers.find((s) => s.chain === chain)?.slug ?? (await post<{ server: ProjectSummary }>("/v1/servers", { name: "My project", chain })).server.slug;
+  const slug = servers.find((s) => s.chain === chain)?.slug ?? (await post<{ server: ProjectSummary }>("/v1/servers", { name: translate("My project"), chain })).server.slug;
   const { device } = await post<{ device: Board }>(`/v1/servers/${slug}/devices`, { name: name.slice(0, 64), chipType: machine.board });
   await post(`/v1/devices/${device.id}/machine`, machine);
   return device.id;
@@ -63,30 +64,30 @@ export async function carryOut(p: Proposal): Promise<string | null> {
 }
 
 /** The card in words: its title, what will happen, and its button. */
-export function wording(p: Proposal): { title: string; lines: string[]; button: string; done: string } {
+export function wording(p: Proposal, t: Translate = translate): { title: string; lines: string[]; button: string; done: string } {
   switch (p.type) {
     case "machine":
       return p.board
-        ? { title: p.machine.title, lines: [`It replaces what ${p.board.name} does now.`], button: `Put it on ${p.board.name}`, done: "Ready" }
-        : { title: p.machine.title, lines: ["A new board, with its own wallet and its code ready."], button: "Create this board", done: "Board created" };
+        ? { title: p.machine.title, lines: [t("It replaces what {board} does now.", { board: p.board.name })], button: t("Put it on {board}", { board: p.board.name }), done: t("Ready") }
+        : { title: p.machine.title, lines: [t("A new board, with its own wallet and its code ready.")], button: t("Create this board"), done: t("Board created") };
     case "limits":
       return {
-        title: `Limits for ${p.board.name}`,
+        title: t("Limits for {board}", { board: p.board.name }),
         lines: [
-          p.dailySpendLimit === null ? "It can spend with no limit." : p.dailySpendLimit !== undefined ? `It can spend up to ${p.dailySpendLimit} ETH in 24 hours.` : "",
-          p.maxDailyTx !== undefined ? `At most ${p.maxDailyTx} payments and calls a day.` : "",
-          p.walletAccess === "LINKED_ONLY" ? "It can use only the contracts you approved." : p.walletAccess === "OPEN" ? "It can use any contract." : "",
+          p.dailySpendLimit === null ? t("It can spend with no limit.") : p.dailySpendLimit !== undefined ? t("It can spend up to {amount} ETH in 24 hours.", { amount: p.dailySpendLimit }) : "",
+          p.maxDailyTx !== undefined ? t("At most {count} payments and calls a day.", { count: p.maxDailyTx }) : "",
+          p.walletAccess === "LINKED_ONLY" ? t("It can use only the contracts you approved.") : p.walletAccess === "OPEN" ? t("It can use any contract.") : "",
         ].filter(Boolean),
-        button: "Change the limits",
-        done: "Limits changed",
+        button: t("Change the limits"),
+        done: t("Limits changed"),
       };
     case "pause":
       return p.paused
-        ? { title: `Pause ${p.board.name}`, lines: ["Its wallet does nothing until you turn it back on."], button: "Pause it", done: "Paused" }
-        : { title: `Turn ${p.board.name} back on`, lines: ["Its wallet works again."], button: "Turn it on", done: "Back on" };
+        ? { title: t("Pause {board}", { board: p.board.name }), lines: [t("Its wallet does nothing until you turn it back on.")], button: t("Pause it"), done: t("Paused") }
+        : { title: t("Turn {board} back on", { board: p.board.name }), lines: [t("Its wallet works again.")], button: t("Turn it on"), done: t("Back on") };
     case "order":
-      return { title: `Send ${p.action} to ${p.board.name}`, lines: ["If the board is connected, it gets the order at once. The order expires after 5 minutes."], button: "Send the order", done: "Order sent" };
+      return { title: t("Send {action} to {board}", { action: p.action, board: p.board.name }), lines: [t("If the board is connected, it gets the order at once. The order expires after 5 minutes.")], button: t("Send the order"), done: t("Order sent") };
     case "contract":
-      return { title: `Approve ${p.name}`, lines: [p.address, `Functions: ${p.functions.join(", ")}`], button: "Approve it", done: "Approved" };
+      return { title: t("Approve {name}", { name: p.name }), lines: [p.address, t("Functions: {list}", { list: p.functions.join(", ") })], button: t("Approve it"), done: t("Approved") };
   }
 }

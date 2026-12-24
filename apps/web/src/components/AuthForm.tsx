@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Notice } from "@/components/ui";
 import { apiFetch, getToken, setToken } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 
 interface AuthFormProps {
   mode: "login" | "register";
@@ -13,6 +14,7 @@ interface AuthFormProps {
 
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
+  const t = useT();
   const formRef = useRef<HTMLFormElement>(null);
   const userRef = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState("");
@@ -117,7 +119,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       setToken(data.token);
       router.push("/dashboard");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "That did not work. Try again.";
+      const msg = err instanceof Error ? err.message : t("That did not work. Try again.");
       setServerError(msg);
       setAnnouncement(msg);
       userRef.current?.focus();
@@ -133,9 +135,9 @@ export function AuthForm({ mode }: AuthFormProps) {
       <main className="mx-auto grid max-w-5xl items-center gap-10 px-4 pb-16 pt-6 sm:pt-10 lg:grid-cols-[1fr_1.1fr]">
         <img src="/art/amber-key.webp" alt="" width={1000} height={833} className="mx-auto hidden w-full max-w-md lg:block" />
         <div className="slab-card on-stone mx-auto w-full max-w-lg p-6 sm:p-9">
-          <h1 className="display carved text-[clamp(1.7rem,4vw,2.3rem)]">{isRegister ? "Create your account" : "Welcome back"}</h1>
+          <h1 className="display carved text-[clamp(1.7rem,4vw,2.3rem)]">{isRegister ? t("Create your account") : t("Welcome back")}</h1>
           <p className="mt-2 leading-relaxed text-ink-soft">
-            {isRegister ? "Next, you will give your first board a wallet." : "Sign in to see your boards and their wallets."}
+            {isRegister ? t("Next, you will give your first board a wallet.") : t("Sign in to see your boards and their wallets.")}
           </p>
 
           <div aria-live="polite" className="sr-only">
@@ -145,7 +147,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
             <div>
               <label htmlFor="auth-username" className="mb-1.5 block font-semibold">
-                Username
+                {t("Username")}
               </label>
               <input
                 ref={userRef}
@@ -165,15 +167,15 @@ export function AuthForm({ mode }: AuthFormProps) {
                 onChange={(e) => setUsername(e.target.value.toLowerCase())}
                 className="field"
               />
-              {isRegister && <span className="field-hint">3 to 24 letters, numbers, hyphens or underscores.</span>}
+              {isRegister && <span className="field-hint">{t("3 to 24 letters, numbers, hyphens or underscores.")}</span>}
               <span id="username-error" className="field-error-msg">
-                Use 3 to 24 lowercase letters, numbers, hyphens or underscores.
+                {t("Use 3 to 24 lowercase letters, numbers, hyphens or underscores.")}
               </span>
             </div>
 
             <div>
               <label htmlFor="auth-password" className="mb-1.5 block font-semibold">
-                Password
+                {t("Password")}
               </label>
               <input
                 id="auth-password"
@@ -188,23 +190,23 @@ export function AuthForm({ mode }: AuthFormProps) {
                 onChange={(e) => setPassword(e.target.value)}
                 className="field"
               />
-              {isRegister && <span className="field-hint">At least 8 characters. Keep it safe: we cannot reset it by email yet.</span>}
+              {isRegister && <span className="field-hint">{t("At least 8 characters. Keep it safe: we cannot reset it by email yet.")}</span>}
               <span id="password-error" className="field-error-msg">
-                {isRegister ? "Use at least 8 characters." : "Enter your password."}
+                {isRegister ? t("Use at least 8 characters.") : t("Enter your password.")}
               </span>
             </div>
 
             {serverError && <Notice tone="bad">{serverError}</Notice>}
 
             <button type="submit" disabled={loading || !ready} className="btn btn-amber w-full text-base">
-              {loading ? "One moment…" : isRegister ? "Create account" : "Sign in"}
+              {loading ? t("One moment…") : isRegister ? t("Create account") : t("Sign in")}
             </button>
           </form>
 
           <p className="mt-6 text-ink-soft">
-            {isRegister ? "Already have an account?" : "First time here?"}{" "}
+            {isRegister ? t("Already have an account?") : t("First time here?")}{" "}
             <Link href={isRegister ? "/login" : "/register"} className="link">
-              {isRegister ? "Sign in" : "Create an account"}
+              {isRegister ? t("Sign in") : t("Create an account")}
             </Link>
           </p>
         </div>

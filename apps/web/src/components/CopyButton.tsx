@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useT } from "@/lib/i18n";
 
 function legacyCopy(text: string): boolean {
   const previousFocus = document.activeElement as HTMLElement | null;
@@ -19,8 +20,9 @@ function legacyCopy(text: string): boolean {
   }
 }
 
-/** Copies `text`. `what` completes the name for screen readers: "Copy address". */
+/** Copies `text`. `what` completes the name for screen readers: "Copy address". It comes already in the language in use. */
 export function CopyButton({ text, what, tone = "stone" }: { text: string; what: string; tone?: "stone" | "slate" | "amber" }) {
+  const t = useT();
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -46,11 +48,11 @@ export function CopyButton({ text, what, tone = "stone" }: { text: string; what:
     <button
       type="button"
       onClick={() => void copy()}
-      aria-label={`Copy ${what}`}
+      aria-label={t("Copy {what}", { what })}
       className={`inline-flex min-h-9 flex-none items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${tones[tone]}`}
     >
       {state === "done" ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-      <span role="status">{state === "done" ? "Copied" : state === "failed" ? "Select and copy it" : "Copy"}</span>
+      <span role="status">{state === "done" ? t("Copied") : state === "failed" ? t("Select and copy it") : t("Copy")}</span>
     </button>
   );
 }

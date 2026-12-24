@@ -8,14 +8,16 @@ import { Notice } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 import { CHANGED, carryOut, wording, type AssistantMessage, type Proposal } from "@/lib/assistant";
 import { useAction } from "@/lib/hooks";
+import { useT } from "@/lib/i18n";
 
 /** What the assistant prepared, waiting for a yes. Only the last machine is alive: one 3D scene is enough. */
 export function ProposalCard({ message, alive, onOutcome }: { message: AssistantMessage & { proposal: Proposal }; alive: boolean; onOutcome: (outcome: "done" | "dismissed") => void }) {
   const router = useRouter();
+  const t = useT();
   const { busy, error, run } = useAction();
   const [open, setOpen] = useState(false);
   const { proposal: p, outcome } = message;
-  const words = wording(p);
+  const words = wording(p, t);
 
   const settle = async (next: "done" | "dismissed") => {
     onOutcome(next);
@@ -46,7 +48,7 @@ export function ProposalCard({ message, alive, onOutcome }: { message: Assistant
             <MachinePreview machine={p.machine} compact />
           ) : (
             <button type="button" className="link" onClick={() => setOpen(true)}>
-              See it working
+              {t("See it working")}
             </button>
           )}
         </div>
@@ -61,19 +63,19 @@ export function ProposalCard({ message, alive, onOutcome }: { message: Assistant
           <CircleCheck className="h-4 w-4" aria-hidden="true" /> {words.done}
         </p>
       ) : outcome === "dismissed" ? (
-        <p className="mt-3 font-semibold text-ink-soft">You said no. Nothing changed.</p>
+        <p className="mt-3 font-semibold text-ink-soft">{t("You said no. Nothing changed.")}</p>
       ) : (
         <div className="mt-4 flex flex-wrap gap-2.5">
           <button type="button" className="btn btn-amber btn-sm" disabled={busy} onClick={() => void accept(p)}>
-            {busy ? "One moment…" : words.button}
+            {busy ? t("One moment…") : words.button}
           </button>
           {p.type === "machine" && p.board && (
             <button type="button" className="btn btn-stone btn-sm" disabled={busy} onClick={() => void accept({ ...p, board: null })}>
-              Put it on a new board
+              {t("Put it on a new board")}
             </button>
           )}
           <button type="button" className="btn btn-stone btn-sm" disabled={busy} onClick={() => void settle("dismissed")}>
-            No, thanks
+            {t("No, thanks")}
           </button>
         </div>
       )}

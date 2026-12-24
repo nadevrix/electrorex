@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { errorMessage } from "@/lib/api";
 import { CHANGED } from "@/lib/assistant";
+import { translate } from "@/lib/i18n";
 
 /** Loads data, and loads it again every `everyMs` while the tab is visible. */
 export function useLoad<T>(load: () => Promise<T>, everyMs = 0): { data: T | null; error: string | null; reload: () => Promise<void> } {
@@ -17,7 +18,7 @@ export function useLoad<T>(load: () => Promise<T>, everyMs = 0): { data: T | nul
       setData(await latest.current());
       setError(null);
     } catch (err) {
-      setError(errorMessage(err, "Could not load this. Try again."));
+      setError(errorMessage(err, translate("Could not load this. Try again.")));
     }
   }, []);
 
@@ -65,7 +66,7 @@ export function useAction() {
     try {
       await action();
     } catch (err) {
-      setError(errorMessage(err, "That did not work. Try again."));
+      setError(errorMessage(err, translate("That did not work. Try again.")));
     } finally {
       setBusy(false);
     }

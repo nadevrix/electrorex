@@ -16,6 +16,7 @@ import { apiFetch } from "@/lib/api";
 import { boardThing } from "@/lib/art";
 import { chipLabel } from "@/lib/format";
 import { useLoad, useTab } from "@/lib/hooks";
+import { useT } from "@/lib/i18n";
 import { isTestnet } from "@/lib/network";
 import type { ActivityRecord, BoardInProject, Command, Wallet } from "@/lib/types";
 
@@ -39,19 +40,20 @@ interface BoardDetail {
 /** What is left to do with a new board. It goes away once the board has done something by itself. */
 function BoardJourney({ board }: { board: BoardInProject }) {
   const { data: wallet } = useLoad(() => apiFetch<Wallet>(`/v1/devices/${board.id}/wallet`), 8000);
+  const t = useT();
   if (!wallet) return null;
   const page = `/dashboard/board?id=${board.id}`;
   return (
     <div className="mb-6">
       <Journey
-        label={`First steps for ${board.name}`}
+        label={t("First steps for {board}", { board: board.name })}
         steps={[
-          { thing: "wallet", title: "Its wallet is ready", body: "Nothing else to create.", done: true },
-          { thing: boardThing(board.chip_type), title: "Connect it", body: board.has_machine ? "Its code is ready to upload." : "Copy its code and upload it.", done: Boolean(board.last_seen_at), href: `${page}&tab=connect` },
-          { thing: "coin", title: "Load it", body: isTestnet(board.chain) ? "Send test ETH to its address." : "Send ETH to its address.", done: !isEmpty(wallet), href: `${page}&tab=wallet` },
+          { thing: "wallet", title: t("Its wallet is ready"), body: t("Nothing else to create."), done: true },
+          { thing: boardThing(board.chip_type), title: t("Connect it"), body: board.has_machine ? t("Its code is ready to upload.") : t("Copy its code and upload it."), done: Boolean(board.last_seen_at), href: `${page}&tab=connect` },
+          { thing: "coin", title: t("Load it"), body: isTestnet(board.chain) ? t("Send test ETH to its address.") : t("Send ETH to its address."), done: !isEmpty(wallet), href: `${page}&tab=wallet` },
           board.has_machine
-            ? { thing: "blocks", title: "Watch it work", body: "Here, or on the real board.", href: `${page}&tab=machine` }
-            : { thing: "battery", title: "Make it buy", body: "Copy an example below its code.", href: `${page}&tab=connect` },
+            ? { thing: "blocks", title: t("Watch it work"), body: t("Here, or on the real board."), href: `${page}&tab=machine` }
+            : { thing: "battery", title: t("Make it buy"), body: t("Copy an example below its code."), href: `${page}&tab=connect` },
         ]}
       />
     </div>
@@ -60,23 +62,24 @@ function BoardJourney({ board }: { board: BoardInProject }) {
 
 function BoardDetailView({ id }: { id: string }) {
   const { data, error, reload } = useLoad(() => apiFetch<BoardDetail>(`/v1/devices/${id}`), 4000);
+  const t = useT();
   // A board that never connected needs the steps, not an empty wallet.
   const [tab, setTab] = useTab(TAB_IDS, data && !data.device.last_seen_at ? (data.device.has_machine ? "machine" : "connect") : "wallet");
 
-  if (!data) return error ? <Notice tone="bad">{error}</Notice> : <Loading what="the board" />;
+  if (!data) return error ? <Notice tone="bad">{error}</Notice> : <Loading what={t("the board")} />;
   const { device: board, events, commands, deviceSecret = "", serverKey = "" } = data;
 
   return (
     <>
       <p className="mb-3">
         <Link href="/dashboard" className="link">
-          Boards
+          {t("Boards")}
         </Link>
       </p>
       <PageHead title={board.name} art={boardThing(board.chip_type)}>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-base">
           <BoardState board={board} />
-          <span>{chipLabel(board.chip_type)}</span>
+          <span>{chipLabel(board.chip_type, t)}</span>
           <code className="text-[0.85rem]">{board.route}</code>
         </span>
       </PageHead>
@@ -86,7 +89,7 @@ function BoardDetailView({ id }: { id: string }) {
         </div>
       )}
       {board.is_active && !events.some((e) => !e.by_owner) && <BoardJourney board={board} />}
-      <Tabs label={`${board.name} sections`} tabs={TABS} current={tab} onChange={setTab} />
+      <Tabs label={t("{name} sections", { name: board.name })} tabs={TABS} current={tab} onChange={setTab} />
       {tab === "wallet" && <WalletTab board={board} activity={events} reload={reload} />}
       {tab === "machine" && <MachineTab board={board} secret={deviceSecret} onConnect={() => setTab("connect")} />}
       {tab === "connect" && <ConnectTab board={board} secret={deviceSecret} projectKey={serverKey} />}
@@ -99,13 +102,15 @@ function BoardDetailView({ id }: { id: string }) {
 /** The board is in the address (?id=…): the whole site is made of plain files, one per screen. */
 function OpenBoard() {
   const id = useSearchParams().get("id") ?? "";
-  return id ? <BoardDetailView key={id} id={encodeURIComponent(id)} /> : <Notice tone="bad">This link does not say which board to open.</Notice>;
+  const t = useT();
+  return id ? <BoardDetailView key={id} id={encodeURIComponent(id)} /> : <Notice tone="bad">{t("This link does not say which board to open.")}</Notice>;
 }
 
 export default function BoardPage() {
+  const t = useT();
   return (
     <DashboardShell>
-      <Suspense fallback={<Loading what="the board" />}>
+      <Suspense fallback={<Loading what={t("the board")} />}>
         <OpenBoard />
       </Suspense>
     </DashboardShell>

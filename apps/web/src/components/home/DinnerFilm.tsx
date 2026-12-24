@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n";
 import { useInView, useMotion } from "@/lib/motion";
 
 const LENGTH = 10;
@@ -15,6 +16,7 @@ export function DinnerFilm() {
   const video = useRef<HTMLVideoElement>(null);
   const [time, setTime] = useState(0);
   const motion = useMotion();
+  const t = useT();
   const seen = useInView(video, 0.35);
   const step = time >= STEPS[2]!.at ? 2 : time >= STEPS[1]!.at ? 1 : 0;
 
@@ -43,7 +45,7 @@ export function DinnerFilm() {
           loop
           playsInline
           preload="metadata"
-          aria-label="A robot T-Rex with an empty battery walks up to a vending machine. The board on its side sends a request to its wallet, a coin flies from the wallet to the machine, and the machine drops a battery. The T-Rex eats it, its eyes light up and it roars."
+          aria-label={t("A robot T-Rex with an empty battery walks up to a vending machine. The board on its side sends a request to its wallet, a coin flies from the wallet to the machine, and the machine drops a battery. The T-Rex eats it, its eyes light up and it roars.")}
           onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         >
           <source src="/art/dinner.webm" type="video/webm" />
@@ -63,8 +65,8 @@ export function DinnerFilm() {
                     {i + 1}
                   </span>
                   <span className="min-w-0">
-                    <strong className="block text-lg font-extrabold leading-tight sm:text-xl">{s.title}</strong>
-                    <span className="mt-1 block leading-snug text-bone-soft">{s.body}</span>
+                    <strong className="block text-lg font-extrabold leading-tight sm:text-xl">{t(s.title)}</strong>
+                    <span className="mt-1 block leading-snug text-bone-soft">{t(s.body)}</span>
                   </span>
                 </button>
               </li>

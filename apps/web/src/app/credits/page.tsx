@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHead } from "@/components/ui";
 import { SiteHeader } from "@/components/SiteHeader";
+import { T } from "@/lib/i18n";
 
 export const metadata: Metadata = { title: "Photo credits" };
 
@@ -22,17 +23,17 @@ export default function CreditsPage() {
         <SiteHeader />
       </div>
       <main className="mx-auto max-w-4xl px-4 pt-12 sm:px-6">
-        <PageHead title="Photo credits">
-          The scenery comes from Poly Haven, which shares it in the public domain (CC0). The robot, the objects, the film and the amber are ours.
+        <PageHead title={<T>Photo credits</T>}>
+          <T>The scenery comes from Poly Haven, which shares it in the public domain (CC0). The robot, the objects, the film and the amber are ours.</T>
         </PageHead>
         <ul className="grid gap-5 sm:grid-cols-2">
           {PHOTOS.map(([src, name, id, href]) => (
             <li key={id} className="slab-card flex items-center gap-5 p-5">
               <img src={src} alt="" className="h-20 w-20 flex-none rounded-lg object-cover" />
               <p className="min-w-0 leading-relaxed">
-                <strong className="block font-bold">{name}</strong>
+                <strong className="block font-bold"><T>{name}</T></strong>
                 <a href={href} className="link">
-                  {id}
+                  <T>{id}</T>
                 </a>
               </p>
             </li>

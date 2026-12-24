@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { OnceThing } from "@/components/OnceThing";
+import { T } from "@/lib/i18n";
 import type { ThingName } from "@/lib/art";
 
 export interface JourneyStep {
@@ -20,7 +21,7 @@ export function Journey({ steps, label }: { steps: JourneyStep[]; label: string 
         <li key={s.title} aria-current={i === now ? "step" : undefined} className="journey-step">
           <span className={`journey-mark ${s.done ? "journey-done" : ""}`}>
             {s.done ? <Check className="h-4 w-4" aria-hidden="true" /> : <span aria-hidden="true">{i + 1}</span>}
-            {s.done && <span className="sr-only">Done:</span>}
+            {s.done && <span className="sr-only"><T>Done:</T></span>}
           </span>
           <OnceThing name={s.thing} width={150} className="journey-thing h-20 max-w-[85%] sm:h-24" />
           <p className="mt-3 font-extrabold leading-tight">

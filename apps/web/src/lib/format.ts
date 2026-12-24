@@ -1,3 +1,4 @@
+import { currentLocale, translate, type Translate } from "@/lib/i18n";
 import { isTestnet } from "@/lib/network";
 import type { ActivityRecord } from "@/lib/types";
 
@@ -19,16 +20,16 @@ export function formatAmount(value: string | null | undefined, decimals = 6): st
 export function formatDateTime(iso: string | null | undefined): string {
   const date = iso ? new Date(iso) : null;
   if (!date || Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return date.toLocaleString(currentLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-export function timeAgo(iso: string | null | undefined): string {
+export function timeAgo(iso: string | null | undefined, t: Translate = translate): string {
   const date = iso ? new Date(iso) : null;
-  if (!date || Number.isNaN(date.getTime())) return "never";
+  if (!date || Number.isNaN(date.getTime())) return t("never");
   const minutes = Math.round((Date.now() - date.getTime()) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h ago`;
+  if (minutes < 1) return t("just now");
+  if (minutes < 60) return t("{n} min ago", { n: minutes });
+  if (minutes < 60 * 24) return t("{n} h ago", { n: Math.round(minutes / 60) });
   return formatDateTime(iso);
 }
 
@@ -40,7 +41,7 @@ const CHIP_LABELS: Record<string, string> = {
   LINUX: "Linux",
   OTHER: "Other device",
 };
-export const chipLabel = (chip: string) => CHIP_LABELS[chip] ?? chip;
+export const chipLabel = (chip: string, t: Translate = translate) => t(CHIP_LABELS[chip] ?? chip);
 
 export interface ActivityText {
   title: string;
@@ -49,31 +50,31 @@ export interface ActivityText {
 }
 
 /** What happened, in the words a person would use. */
-export function describeActivity(a: ActivityRecord): ActivityText {
+export function describeActivity(a: ActivityRecord, t: Translate = translate): ActivityText {
   const amount = a.value && a.value !== "0" ? `${formatAmount(a.value)} ${a.unit ?? ""}`.trim() : "";
   switch (a.kind) {
     case "PAYMENT":
-      return { title: `Send ${amount}`, detail: `to ${shortHex(a.subject)}`, icon: "payment" };
+      return { title: t("Send {amount}", { amount }), detail: t("to {address}", { address: shortHex(a.subject) }), icon: "payment" };
     case "NFT_TRANSFER": {
       const id = a.args?.[2];
       return {
-        title: `Send NFT${id === undefined ? "" : ` #${String(id).slice(0, 12)}`}`,
-        detail: `to ${shortHex(a.subject)}`,
+        title: id === undefined ? t("Send NFT") : t("Send NFT #{id}", { id: String(id).slice(0, 12) }),
+        detail: t("to {address}", { address: shortHex(a.subject) }),
         icon: "nft",
       };
     }
     case "CONTRACT_CALL":
       return {
-        title: `Call ${a.function_name ?? "a contract"}`,
-        detail: `on ${shortHex(a.contract_target)}${amount ? `, paying ${amount}` : ""}`,
+        title: t("Call {name}", { name: a.function_name ?? t("a contract") }),
+        detail: amount ? t("on {address}, paying {amount}", { address: shortHex(a.contract_target), amount }) : t("on {address}", { address: shortHex(a.contract_target) }),
         icon: "contract",
       };
     case "CASH_SALE":
-      return { title: `Cash sale of ${amount}`, detail: a.subject ?? "", icon: "cash" };
+      return { title: t("Cash sale of {amount}", { amount }), detail: a.subject ?? "", icon: "cash" };
     default:
-      return { title: `Record ${amount || a.subject || "data"}`, detail: amount ? (a.subject ?? "") : "", icon: "record" };
+      return { title: t("Record {what}", { what: amount || a.subject || t("data") }), detail: amount ? (a.subject ?? "") : "", icon: "record" };
   }
 }
 
 /** The network of a board, and whether its money is worth something. */
-export const networkName = (chain: string) => (isTestnet(chain) ? "Arbitrum, with test money" : "Arbitrum, with real money");
+export const networkName = (chain: string, t: Translate = translate) => t(isTestnet(chain) ? "Arbitrum, with test money" : "Arbitrum, with real money");

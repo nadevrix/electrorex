@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { ActionScene, type Scene } from "@/components/home/ActionScene";
 import { LiveThing } from "@/components/LiveThing";
+import { useT } from "@/lib/i18n";
 import { useInView, useMotion, useTurns } from "@/lib/motion";
 import type { LiveName } from "@/lib/art";
 
@@ -23,13 +24,14 @@ export function Actions() {
   const seen = useInView(box, 0.15);
   const motion = useMotion();
   const [turn, take] = useTurns(box, ROUND, motion && seen);
+  const t = useT();
   return (
     <ul ref={box} className="mt-10 grid gap-x-7 gap-y-11 sm:grid-cols-2 lg:grid-cols-3">
-      {ACTIONS.map(({ title, body, ...scene }, i) => (
+      {ACTIONS.map(({ title, body, alt, ...scene }, i) => (
         <li key={title} onPointerEnter={() => take(i)}>
-          <ActionScene {...scene} playing={turn === i} preload={motion && seen} />
-          <h3 className="mt-4 text-2xl font-extrabold">{title}</h3>
-          <p className="mt-1 text-lg leading-snug text-ink-soft">{body}</p>
+          <ActionScene {...scene} alt={t(alt)} playing={turn === i} preload={motion && seen} />
+          <h3 className="mt-4 text-2xl font-extrabold">{t(title)}</h3>
+          <p className="mt-1 text-lg leading-snug text-ink-soft">{t(body)}</p>
         </li>
       ))}
     </ul>
@@ -48,6 +50,7 @@ export function Limits() {
   const seen = useInView(box, 0.25);
   const motion = useMotion();
   const [turn, take] = useTurns(box, ROUND, motion && seen);
+  const t = useT();
   return (
     <ul ref={box} className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
       {LIMITS.map(([thing, title, body], i) => (
@@ -55,8 +58,8 @@ export function Limits() {
           <div className={`plinth h-48 ${turn === i ? "plinth-lit" : ""}`}>
             <LiveThing name={thing} playing={turn === i} preload={motion && seen} width={220} className="h-36" />
           </div>
-          <h3 className="mt-4 text-xl font-extrabold leading-tight text-bone">{title}</h3>
-          <p className="mt-1.5 leading-relaxed text-bone-soft">{body}</p>
+          <h3 className="mt-4 text-xl font-extrabold leading-tight text-bone">{t(title)}</h3>
+          <p className="mt-1.5 leading-relaxed text-bone-soft">{t(body)}</p>
         </li>
       ))}
     </ul>
@@ -75,6 +78,7 @@ export function Ideas() {
   const seen = useInView(box, 0.2);
   const motion = useMotion();
   const [turn, take] = useTurns(box, ROUND, motion && seen);
+  const t = useT();
   return (
     <ul ref={box} className="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
       {IDEAS.map(([thing, who, what], i) => (
@@ -89,7 +93,7 @@ export function Ideas() {
             />
           </div>
           <p className="mt-4 text-lg leading-snug text-ink-soft">
-            <strong className="block text-xl font-extrabold leading-tight text-ink">{who}</strong> {what}
+            <strong className="block text-xl font-extrabold leading-tight text-ink">{t(who)}</strong> {t(what)}
           </p>
         </li>
       ))}

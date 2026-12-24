@@ -1,21 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { MachinePreview } from "@/components/MachineView";
 import { Thing } from "@/components/Thing";
 import { Notice } from "@/components/ui";
 import { useAction } from "@/lib/hooks";
-import { EXAMPLES, type Machine } from "@/lib/machine";
+import { useT } from "@/lib/i18n";
+import { examplesIn, type Machine } from "@/lib/machine";
 
 /** Ready machines to look at and to start from. They ask nothing of the assistant. */
-export function MachineIdeas({ onPick, button = "Use this one" }: { onPick: (machine: Machine) => Promise<void>; button?: string }) {
+export function MachineIdeas({ onPick, button }: { onPick: (machine: Machine) => Promise<void>; button?: string }) {
+  const t = useT();
   const [chosen, setChosen] = useState<string | null>(null);
   const { busy, error, run } = useAction();
-  const example = EXAMPLES.find((e) => e.id === chosen);
+  const examples = useMemo(() => examplesIn(t), [t]);
+  const example = examples.find((e) => e.id === chosen);
   return (
     <div className="space-y-6">
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {EXAMPLES.map((e) => (
+        {examples.map((e) => (
           <li key={e.id} className="min-w-0">
             <button
               type="button"
@@ -35,7 +38,7 @@ export function MachineIdeas({ onPick, button = "Use this one" }: { onPick: (mac
           <MachinePreview machine={example.machine} />
           {error && <Notice tone="bad">{error}</Notice>}
           <button type="button" className="btn btn-amber" disabled={busy} onClick={() => void run(() => onPick(example.machine))}>
-            {busy ? "One moment…" : button}
+            {busy ? t("One moment…") : (button ?? t("Use this one"))}
           </button>
         </div>
       )}

@@ -7,7 +7,8 @@ import { ProposalCard } from "@/components/assistant/ProposalCard";
 import { Notice } from "@/components/ui";
 import { apiFetch, errorMessage, getToken } from "@/lib/api";
 import type { AssistantMessage, Proposal } from "@/lib/assistant";
-import { EXAMPLES, type Machine } from "@/lib/machine";
+import { translate, useT } from "@/lib/i18n";
+import { examplesIn, type Machine } from "@/lib/machine";
 
 interface RexContext {
   /** False on a server without a model: then nothing of the assistant is shown. */
@@ -19,9 +20,7 @@ const Context = createContext<RexContext>({ available: false, ask: () => undefin
 export const useRex = () => useContext(Context);
 
 type Starter = { ask: string; machine?: Machine };
-/** They bring their machine, so they work even when the model has no answers left. */
-const READY: Starter[] = EXAMPLES.map(({ ask, machine }) => ({ ask, machine }));
-const FOR_A_BOARD: Starter[] = ["What is this board doing?", "Why did the last payment fail?", "Add a light that turns on when it is paid", "Let it spend at most 0.01 ETH a day"].map((ask) => ({ ask }));
+const FOR_A_BOARD = ["What is this board doing?", "Why did the last payment fail?", "Add a light that turns on when it is paid", "Let it spend at most 0.01 ETH a day"];
 
 function Face({ className = "" }: { className?: string }) {
   return <img src="/art/rex-face.webp" alt="" width={192} height={192} className={className} />;
@@ -31,6 +30,7 @@ function Face({ className = "" }: { className?: string }) {
 export function RexProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
+  const t = useT();
   const board = pathname?.startsWith("/dashboard/board") && !pathname.startsWith("/dashboard/boards") ? params.get("id") : null;
   const [available, setAvailable] = useState(false);
   const [open, setOpen] = useState(false);
@@ -72,7 +72,7 @@ export function RexProvider({ children }: { children: ReactNode }) {
         const r = await apiFetch<{ messages: AssistantMessage[] }>("/v1/assistant", { method: "POST", body: JSON.stringify({ message: message.trim(), ...(board && { board }), ...(machine && { machine }) }) });
         setMessages((old) => [...old, ...r.messages]);
       } catch (err) {
-        setError(errorMessage(err, "Rex did not answer. Try again."));
+        setError(errorMessage(err, translate("Rex did not answer. Try again.")));
         if (!machine) setText((now) => now || message.trim()); // so nobody has to write it again
       } finally {
         busy.current = false;
@@ -121,7 +121,8 @@ export function RexProvider({ children }: { children: ReactNode }) {
 
   const lastMachine = messages.filter((m) => m.proposal?.type === "machine").at(-1)?.id;
   const context = useMemo(() => ({ available, ask }), [available, ask]);
-  const starters = board && !error ? FOR_A_BOARD : READY;
+  // What is asked is sent as it is shown. The ready ones bring their machine, so they work even when the model has no answers left.
+  const starters = useMemo<Starter[]>(() => (board && !error ? FOR_A_BOARD.map((ask) => ({ ask: t(ask) })) : examplesIn(t).map(({ ask, machine }) => ({ ask, machine }))), [board, error, t]);
 
   return (
     <Context.Provider value={context}>
@@ -129,23 +130,23 @@ export function RexProvider({ children }: { children: ReactNode }) {
       {available && !open && (
         <button type="button" onClick={() => ask()} className="rex-button">
           <Face className="h-13 w-13" />
-          <span>Ask Rex</span>
+          <span>{t("Ask Rex")}</span>
         </button>
       )}
       {open && (
-        <aside ref={dialog} aria-label="Rex, the assistant" className="rex-panel" onKeyDown={(e) => e.key === "Escape" && close()}>
+        <aside ref={dialog} aria-label={t("Rex, the assistant")} className="rex-panel" onKeyDown={(e) => e.key === "Escape" && close()}>
           <header className="slate flex items-center gap-3 px-4 py-2.5">
             <Face className={`h-12 w-12 flex-none ${waiting ? "rex-thinks" : ""}`} />
             <div className="min-w-0 flex-1">
               <h2 className="text-lg font-extrabold leading-tight">Rex</h2>
-              <p className="text-[0.88rem] leading-tight text-bone-soft">Nothing happens until you say yes.</p>
+              <p className="text-[0.88rem] leading-tight text-bone-soft">{t("Nothing happens until you say yes.")}</p>
             </div>
             {messages.length > 0 && (
-              <button type="button" className="rex-icon" onClick={() => void clear()} aria-label="Clear the conversation" title="Clear the conversation">
+              <button type="button" className="rex-icon" onClick={() => void clear()} aria-label={t("Clear the conversation")} title={t("Clear the conversation")}>
                 <Trash2 className="h-5 w-5" aria-hidden="true" />
               </button>
             )}
-            <button type="button" className="rex-icon" onClick={close} aria-label="Close" title="Close">
+            <button type="button" className="rex-icon" onClick={close} aria-label={t("Close")} title={t("Close")}>
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </header>
@@ -153,7 +154,7 @@ export function RexProvider({ children }: { children: ReactNode }) {
           <div ref={list} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4" aria-live="polite">
             {messages.length === 0 && !waiting && (
               <p className="text-[1.05rem] leading-relaxed">
-                {board ? "Ask me about this board, or tell me what it should do." : "Tell me what you want to build. I will choose the parts, work out the wiring and write the code."}
+                {board ? t("Ask me about this board, or tell me what it should do.") : t("Tell me what you want to build. I will choose the parts, work out the wiring and write the code.")}
               </p>
             )}
             {messages.map((m) => (
@@ -174,7 +175,7 @@ export function RexProvider({ children }: { children: ReactNode }) {
                   {waiting}
                 </p>
                 <p className="rex-says text-ink-soft">
-                  <span className="rex-dots">{slow ? "This is taking longer than usual, but your question is in line" : "Rex is thinking"}</span>
+                  <span className="rex-dots">{slow ? t("This is taking longer than usual, but your question is in line") : t("Rex is thinking")}</span>
                 </p>
               </>
             )}
@@ -194,7 +195,7 @@ export function RexProvider({ children }: { children: ReactNode }) {
 
           <form onSubmit={submit} className="border-t border-stone-line p-3">
             <label htmlFor="rex-message" className="sr-only">
-              Message to Rex
+              {t("Message to Rex")}
             </label>
             <div className="flex items-end gap-2">
               <textarea
@@ -203,18 +204,18 @@ export function RexProvider({ children }: { children: ReactNode }) {
                 rows={2}
                 maxLength={1000}
                 className="field min-h-0 flex-1 resize-none font-sans!"
-                placeholder="In your own words, in any language"
+                placeholder={t("In your own words, in any language")}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
                 }}
               />
-              <button type="submit" className="btn btn-amber flex-none px-3.5" disabled={Boolean(waiting) || !text.trim()} aria-label="Send">
+              <button type="submit" className="btn btn-amber flex-none px-3.5" disabled={Boolean(waiting) || !text.trim()} aria-label={t("Send")}>
                 <ArrowUp className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-2 text-[0.85rem] leading-snug text-ink-soft">Rex is an AI and can be wrong. It never sees your keys or moves money.</p>
+            <p className="mt-2 text-[0.85rem] leading-snug text-ink-soft">{t("Rex is an AI and can be wrong. It never sees your keys or moves money.")}</p>
           </form>
         </aside>
       )}

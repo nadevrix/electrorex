@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LiveThing } from "@/components/LiveThing";
 import { formatAmount } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useMotion } from "@/lib/motion";
 
 /** Says it when the balance goes up while someone is looking, with a coin that falls into the wallet. */
@@ -10,6 +11,7 @@ export function MoneyArrives({ balance, symbol }: { balance: string; symbol: str
   const last = useRef(balance);
   const [came, setCame] = useState<{ id: number; amount: string } | null>(null);
   const motion = useMotion();
+  const t = useT();
 
   useEffect(() => {
     const more = Number(balance) - Number(last.current);
@@ -26,7 +28,7 @@ export function MoneyArrives({ balance, symbol }: { balance: string; symbol: str
       {came && (
         <div key={came.id} className="money absolute left-1/2 top-4 flex items-center gap-2 rounded-full bg-amber-ink px-4 py-2 font-extrabold text-amber-light">
           <LiveThing name="coin" playing={motion} width={40} className="h-9" />
-          {came.amount} {symbol} arrived
+          {t("{amount} {symbol} arrived", { amount: came.amount, symbol })}
         </div>
       )}
     </div>

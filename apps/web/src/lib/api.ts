@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { translate } from "@/lib/i18n";
 
 /** Where the gateway is. Empty: at the same address as this page, which is how it is published (apps/cloudflare). */
 export const GATEWAY_URL = (process.env.NEXT_PUBLIC_GATEWAY_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")).replace(/\/$/, "");
@@ -67,7 +68,7 @@ export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}
   }
 
   if (!res.ok) {
-    const message = (data as { error?: string })?.error ?? `Request failed (HTTP ${res.status})`;
+    const message = (data as { error?: string })?.error ?? translate("Request failed (HTTP {status})", { status: res.status });
     throw new ApiError(message, res.status);
   }
   return data as T;

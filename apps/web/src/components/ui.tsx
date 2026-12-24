@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { CircleAlert, CircleCheck, Clock, Info, PauseCircle, Radio, TriangleAlert } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
@@ -6,9 +8,10 @@ import { OnceThing } from "@/components/OnceThing";
 import { Thing } from "@/components/Thing";
 import type { ThingName } from "@/lib/art";
 import { timeAgo } from "@/lib/format";
+import { translate, useT, type Translate } from "@/lib/i18n";
 import type { Board } from "@/lib/types";
 
-export function PageHead({ title, children, action, art }: { title: string; children?: ReactNode; action?: ReactNode; art?: ThingName }) {
+export function PageHead({ title, children, action, art }: { title: ReactNode; children?: ReactNode; action?: ReactNode; art?: ThingName }) {
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="flex min-w-0 max-w-3xl items-center gap-4 sm:gap-6">
@@ -81,10 +84,11 @@ export function Empty({ art, children, action }: { art: ThingName; children: Rea
 }
 
 export function Loading({ what }: { what: string }) {
+  const t = useT();
   return (
     <div role="status" className="waits py-10 text-center text-ink-soft">
       <LiveThing name="dino" playing width={150} className="mx-auto w-36" />
-      <p className="mt-2">Loading {what}…</p>
+      <p className="mt-2">{t("Loading {what}…", { what })}</p>
     </div>
   );
 }
@@ -109,43 +113,47 @@ const STATUS: Record<string, { label: string; Icon: typeof Clock; className: str
   ACK_OK: { label: "Done", Icon: CircleCheck, className: "text-rex-deep" },
   EXPIRED: { label: "Expired", Icon: Clock, className: "text-ink-soft" },
 };
-export const statusLabel = (status: string) => STATUS[status]?.label ?? status;
+export const statusLabel = (status: string, t: Translate = translate) => t(STATUS[status]?.label ?? status);
 
 export function Status({ status }: { status: string }) {
+  const t = useT();
   const { label, Icon, className } = STATUS[status] ?? { label: status, Icon: Info, className: "text-ink-soft" };
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[0.92rem] font-bold ${className}`}>
       <Icon className="h-4 w-4" aria-hidden="true" />
-      {label}
+      {t(label)}
     </span>
   );
 }
 
 /** Whether the board is alive, in words and not only in colour. */
 export function BoardState({ board }: { board: Pick<Board, "is_active" | "is_online" | "last_seen_at"> }) {
+  const t = useT();
   if (!board.is_active) {
     return (
       <span className="inline-flex items-center gap-1.5 font-bold text-rust">
-        <PauseCircle className="h-4 w-4" aria-hidden="true" /> Paused
+        <PauseCircle className="h-4 w-4" aria-hidden="true" /> {t("Paused")}
       </span>
     );
   }
   if (board.is_online) {
     return (
       <span className="inline-flex items-center gap-1.5 font-bold text-rex-deep">
-        <Radio className="beats h-4 w-4" aria-hidden="true" /> Online
+        <Radio className="beats h-4 w-4" aria-hidden="true" /> {t("Online")}
       </span>
     );
   }
-  return <span className="inline-flex items-center font-semibold text-ink-soft">{board.last_seen_at ? `Last seen ${timeAgo(board.last_seen_at)}` : "Not connected yet"}</span>;
+  return <span className="inline-flex items-center font-semibold text-ink-soft">{board.last_seen_at ? t("Last seen {when}", { when: timeAgo(board.last_seen_at, t) }) : t("Not connected yet")}</span>;
 }
 
+/** The labels of the tabs are given in English and shown in the language in use. */
 export function Tabs<T extends string>({ tabs, current, onChange, label }: { tabs: ReadonlyArray<{ id: T; label: string }>; current: T; onChange: (tab: T) => void; label: string }) {
+  const t = useT();
   return (
     <nav aria-label={label} className="tabs slate mb-6">
-      {tabs.map((t) => (
-        <button key={t.id} type="button" className="tab" aria-current={t.id === current ? "page" : undefined} onClick={() => onChange(t.id)}>
-          {t.label}
+      {tabs.map((tab) => (
+        <button key={tab.id} type="button" className="tab" aria-current={tab.id === current ? "page" : undefined} onClick={() => onChange(tab.id)}>
+          {t(tab.label)}
         </button>
       ))}
     </nav>

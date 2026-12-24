@@ -1,4 +1,5 @@
 import { GATEWAY_URL } from "./api";
+import { translate } from "./i18n";
 import type { Step } from "./machine";
 
 interface Action {
@@ -35,7 +36,7 @@ export class RealBoard {
       ...(body && { body }),
     });
     const reply = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((reply as { error?: string }).error ?? `The server answered ${res.status}`);
+    if (!res.ok) throw new Error((reply as { error?: string }).error ?? translate("The server answered {status}", { status: res.status }));
     return reply as T;
   }
 
@@ -61,7 +62,7 @@ export class RealBoard {
   async act(step: Step, reading?: { value: string; unit: string }): Promise<{ url: string | null }> {
     const event_id = `sim_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
     const send = (path: string, body: object) => this.request<Action>("POST", path, { event_id, ...body });
-    const missing = (who: string) => new Error(`The address for ${who} is missing: enter it below`);
+    const missing = (who: string) => new Error(translate("The address for {who} is missing: enter it below", { who }));
     let action: Action;
     if (step.do === "pay") {
       if (!step.to) throw missing(step.who);
@@ -70,15 +71,15 @@ export class RealBoard {
       if (!step.contract) throw missing(step.who);
       action = await send("/v1/hw/wallet/call", { contract: step.contract, function: step.function, args: step.args, value: step.value });
     } else if (step.do === "give_nft") {
-      if (!step.collection || !step.to) throw missing(step.collection ? "the recipient" : step.who);
+      if (!step.collection || !step.to) throw missing(step.collection ? translate("the recipient") : step.who);
       action = await send("/v1/hw/wallet/send-nft", { contract: step.collection, token_id: step.token_id, to: step.to });
     } else if (step.do === "record") {
       action = await send("/v1/hw/events", { kind: "DEVICE_RECORD", subject: step.what, value: reading?.value ?? "1", unit: reading?.unit || "UNIT", data_json: "{}" });
-    } else throw new Error("Nothing to send");
+    } else throw new Error(translate("Nothing to send"));
     for (let i = 0; action.status !== "TX_CONFIRMED"; i++) {
-      if (action.status === "FAILED") throw new Error(action.error ?? "Arbitrum rejected it");
-      if (action.status === "OFFCHAIN_SIGNED") throw new Error("This server is not connected to Arbitrum: it was signed, but not sent");
-      if (i > 60) throw new Error("It is taking a long time. Check Activity in a moment");
+      if (action.status === "FAILED") throw new Error(action.error ?? translate("Arbitrum rejected it"));
+      if (action.status === "OFFCHAIN_SIGNED") throw new Error(translate("This server is not connected to Arbitrum: it was signed, but not sent"));
+      if (i > 60) throw new Error(translate("It is taking a long time. Check Activity in a moment"));
       await sleep(700);
       action = await this.request<Action>("GET", `/v1/hw/wallet/actions/${event_id}`);
     }

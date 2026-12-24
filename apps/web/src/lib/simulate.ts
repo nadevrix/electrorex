@@ -1,4 +1,5 @@
 import type { MachineScene, Place } from "@/scene/machineScene";
+import { translate, type Translate } from "./i18n";
 import type { Machine, MachineView, Step, Trigger } from "./machine";
 import type { RealBoard } from "./realBoard";
 
@@ -32,7 +33,10 @@ const coin = (token?: string) => (!token ? "ETH" : token.startsWith("0x") ? "tok
 const amountText = (n: number) => String(Number(n.toFixed(6)));
 const sleep = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
 
-/** Follows the rules of a machine in the order its program does: one at a time, and it stops at a payment that fails. */
+/**
+ * Follows the rules of a machine in the order its program does: one at a time, and it stops at a payment that fails.
+ * Each line of its log is written in the language in use at that moment.
+ */
 export class Simulation {
   private balance: Record<string, number> = {};
   private readonly readings: Record<string, number> = {};
@@ -164,19 +168,19 @@ export class Simulation {
     if (when.event === "paid") {
       if (this.real) {
         const wanted = (this.charging = { amount: when.amount, token: coin(when.token) });
-        this.say(`Waiting for ${when.amount} ${coin(when.token)}: send it to this wallet's address`, "event");
+        this.say(translate("Waiting for {amount} {token}: send it to this wallet's address", { amount: when.amount, token: coin(when.token) }), "event");
         const paid = await this.real.waitForPayment(when.amount, when.token, () => this.closed || this.charging !== wanted).catch((err: Error) => (this.say(err.message, "bad"), false));
         if (this.charging === wanted) this.charging = null;
         this.emit();
         if (!paid) return;
       }
-      this.say(`Someone pays ${when.amount} ${coin(when.token)}`, "event");
+      this.say(translate("Someone pays {amount} {token}", { amount: when.amount, token: coin(when.token) }), "event");
       this.scene()?.hit("customer");
       await this.scene()?.fly("coin", "customer", "wallet");
       if (this.real) await this.refresh();
       else this.balance[coin(when.token)] = (this.balance[coin(when.token)] ?? 0) + Number(when.amount);
       this.scene()?.hit("wallet");
-      this.say(`Its wallet has ${amountText(this.balance[coin(when.token)]!)} ${coin(when.token)}`, "money");
+      this.say(translate("Its wallet has {amount} {token}", { amount: amountText(this.balance[coin(when.token)]!), token: coin(when.token) }), "money");
       await sleep(0.4);
     } else {
       this.say(this.view.rules[index]!.when, "event");
@@ -189,14 +193,15 @@ export class Simulation {
 
   /** Returns false when the rest of the rule must not be done. */
   private async step(s: Step): Promise<boolean> {
-    const scene = this.scene();
+    const scene = this.scene(), t = translate;
     switch (s.do) {
       case "turn_on": {
         scene?.signal(s.part, false);
         await sleep(0.45);
         this.scene()?.set(s.part, true);
         const shown = Math.min(s.seconds ?? 0, LONGEST);
-        this.say(`${this.label(s.part)}: on${s.seconds ? ` for ${s.seconds} s${shown < s.seconds ? `, shown as ${LONGEST} s` : ""}` : ""}`, "step");
+        const part = this.label(s.part);
+        this.say(!s.seconds ? t("{part}: on", { part }) : shown < s.seconds ? t("{part}: on for {seconds} s, shown as {shown} s", { part, seconds: s.seconds, shown: LONGEST }) : t("{part}: on for {seconds} s", { part, seconds: s.seconds }), "step");
         if (s.seconds) {
           await sleep(shown);
           this.scene()?.set(s.part, false);
@@ -207,37 +212,40 @@ export class Simulation {
         scene?.signal(s.part, false);
         await sleep(0.45);
         this.scene()?.set(s.part, false);
-        this.say(`${this.label(s.part)}: off`, "step");
+        this.say(t("{part}: off", { part: this.label(s.part) }), "step");
         return true;
       case "wait":
-        this.say(`Waits ${s.seconds} s`, "step");
+        this.say(t("Waits {seconds} s", { seconds: s.seconds }), "step");
         await sleep(Math.min(s.seconds, LONGEST));
         return true;
       case "pay":
       case "call_contract": {
         const token = s.do === "pay" ? coin(s.token) : "ETH", cost = Number((s.do === "pay" ? s.amount : s.value) ?? 0);
         const has = this.balance[token] ?? 0, to: Place = `payee:${s.who}`;
-        if (this.real) return this.forReal(s, cost ? "coin" : "letter", "wallet", to, s.do === "pay" ? `The board paid ${s.amount} ${token} to ${s.who}` : `The board called ${s.function.split("(")[0]} on ${s.who}${cost ? ` with ${s.value} ETH` : ""}`);
+        // What it calls, in words: the name of the function, the contract and the ETH that goes with it.
+        const call = s.do === "pay" ? null : { function: s.function.split("(")[0] ?? "", who: s.who, value: s.value ?? "" };
+        if (this.real)
+          return this.forReal(s, cost ? "coin" : "letter", "wallet", to, s.do === "pay" ? t("The board paid {amount} {token} to {who}", { amount: s.amount, token, who: s.who }) : t(cost ? "The board called {function} on {who} with {value} ETH" : "The board called {function} on {who}", call!));
         if (cost > has) {
-          this.say(`Not enough ${token} in its wallet: ${s.who} is not paid, and the remaining steps are skipped`, "bad");
+          this.say(t("Not enough {token} in its wallet: {who} is not paid, and the remaining steps are skipped", { token, who: s.who }), "bad");
           return false;
         }
         await scene?.fly(cost ? "coin" : "letter", "wallet", to);
         this.scene()?.hit(to);
         this.balance[token] = has - cost;
-        this.say(s.do === "pay" ? `The board pays ${s.amount} ${token} to ${s.who}` : `The board calls ${s.function.split("(")[0]} on ${s.who}${cost ? ` with ${s.value} ETH` : ""}`, "money");
+        this.say(s.do === "pay" ? t("The board pays {amount} {token} to {who}", { amount: s.amount, token, who: s.who }) : t(cost ? "The board calls {function} on {who} with {value} ETH" : "The board calls {function} on {who}", call!), "money");
         await sleep(0.4);
         return true;
       }
       case "give_nft":
-        if (this.real) return this.forReal(s, "ticket", "wallet", "customer", `The board gave NFT ${s.token_id} from ${s.who}`);
+        if (this.real) return this.forReal(s, "ticket", "wallet", "customer", t("The board gave NFT {id} from {who}", { id: s.token_id, who: s.who }));
         await scene?.fly("ticket", "wallet", "customer");
         this.scene()?.hit("customer");
-        this.say(`The board gives NFT ${s.token_id} from ${s.who}`, "money");
+        this.say(t("The board gives NFT {id} from {who}", { id: s.token_id, who: s.who }), "money");
         return true;
       case "record": {
         const unit = this.view.parts.find((p) => p.id === s.part)?.unit ?? "", value = amountText(this.readings[s.part ?? ""] ?? 0);
-        const text = s.part ? `Recorded on Arbitrum: ${this.label(s.part)}, ${value} ${unit}` : `Recorded on Arbitrum: ${s.what}`;
+        const text = s.part ? t("Recorded on Arbitrum: {part}, {value} {unit}", { part: this.label(s.part), value, unit }) : t("Recorded on Arbitrum: {what}", { what: s.what });
         if (this.real) return this.forReal(s, "letter", "board", "chain", text, s.part ? { value, unit } : undefined);
         await scene?.fly("letter", "board", "chain");
         this.scene()?.hit("chain", 1.6);
@@ -249,7 +257,7 @@ export class Simulation {
 
   /** The same step, on Arbitrum. What flies goes out when it is confirmed, never before. */
   private async forReal(s: Step, cargo: "coin" | "ticket" | "letter", from: Place, to: Place, text: string, reading?: { value: string; unit: string }): Promise<boolean> {
-    this.say("Sending it to Arbitrum…", "step");
+    this.say(translate("Sending it to Arbitrum…"), "step");
     try {
       const { url } = await this.real!.act(s, reading);
       await this.scene()?.fly(cargo, from, to);
@@ -258,22 +266,22 @@ export class Simulation {
       await this.refresh();
       return true;
     } catch (err) {
-      this.say(`${(err as Error).message}. The remaining steps are skipped`.replace(/\.\. /, ". "), "bad");
+      this.say(`${(err as Error).message}. ${translate("The remaining steps are skipped")}`.replace(/\.\. /, ". "), "bad");
       return false;
     }
   }
 }
 
-/** What someone can do to a machine from outside, in words. */
-export function triggerLabel(view: MachineView, index: number): string | null {
+/** What someone can do to a machine from outside, in words. With `charge`, a payment is asked for and not made. */
+export function triggerLabel(view: MachineView, index: number, t: Translate = translate, charge = false): string | null {
   const { when } = view.machine.rules[index]!;
   switch (when.event) {
-    case "paid": return `Pay ${when.amount} ${coin(when.token)}`;
-    case "every": return when.minutes === 1 ? "Let a minute go by" : `Let ${when.minutes} minutes go by`;
-    case "order": return `Send the order ${when.name}`;
+    case "paid": return t(charge ? "Charge {amount} {token}" : "Pay {amount} {token}", { amount: when.amount, token: coin(when.token) });
+    case "every": return when.minutes === 1 ? t("Let a minute go by") : t("Let {minutes} minutes go by", { minutes: when.minutes });
+    case "order": return t("Send the order {name}", { name: when.name });
     case "pressed": {
       const p = view.parts.find((x) => x.id === when.part)!;
-      return { coin_slot: "Insert a coin", motion: `Walk past ${p.label}`, door_sensor: `Open ${p.label}` }[p.kind] ?? `Press ${p.label}`;
+      return { coin_slot: t("Insert a coin"), motion: t("Walk past {part}", { part: p.label }), door_sensor: t("Open {part}", { part: p.label }) }[p.kind] ?? t("Press {part}", { part: p.label });
     }
     default: return null;
   }

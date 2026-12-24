@@ -1,6 +1,7 @@
 // Code and steps shown for each kind of board. Keep in step with packages/sdk-*.
 
 import type { ThingName } from "@/lib/art";
+import { translate, type Translate } from "@/lib/i18n";
 
 export type BoardKind = "ESP32" | "ESP8266" | "ARDUINO" | "RASPBERRY_PI" | "OTHER";
 
@@ -69,11 +70,11 @@ void loop() {
 `;
 }
 
-const ARDUINO_LIBRARY: GuideStep = {
-  title: "Install the library",
-  body: "Download it, then in the Arduino IDE open Sketch, Include Library, Add .ZIP Library. In the Library Manager, also install ArduinoJson by Benoit Blanchon and WebSockets by Markus Sattler.",
-  link: { href: "/v1/sdk/arduino.zip", label: "Download the library" },
-};
+const arduinoLibrary = (t: Translate): GuideStep => ({
+  title: t("Install the library"),
+  body: t("Download it, then in the Arduino IDE open Sketch, Include Library, Add .ZIP Library. In the Library Manager, also install ArduinoJson by Benoit Blanchon and WebSockets by Markus Sattler."),
+  link: { href: "/v1/sdk/arduino.zip", label: t("Download the library") },
+});
 
 const moduleSketch = (c: Credentials) => `#include <Electrorex.h>
 #if defined(ESP32)
@@ -162,15 +163,16 @@ async function ask(method, path, data) {
 console.log(await ask("GET", "/v1/hw/wallet"));
 `;
 
-export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = "module"): GuideStep[] {
-  const whose = c.sample ? "This is an example: use your own board's route and secret, which are in its Connect tab." : "It already has this board's route and secret.";
+/** The steps for a kind of board, in the language of `t`. The code itself is the same in every language. */
+export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = "module", t: Translate = translate): GuideStep[] {
+  const whose = c.sample ? t("This is an example: use your own board's route and secret, which are in its Connect tab.") : t("It already has this board's route and secret.");
   const ids = c.sample ? [c.route, c.secret] : [];
   if (kind === "ESP32" || kind === "ESP8266") {
     return [
-      ARDUINO_LIBRARY,
+      arduinoLibrary(t),
       {
-        title: "Upload this sketch",
-        body: `${whose} Fill in your Wi-Fi name and password, then upload it. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.`,
+        title: t("Upload this sketch"),
+        body: `${whose} ${t("Fill in your Wi-Fi name and password, then upload it. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.")}`,
         file: "board.ino",
         code: wifiSketch(kind, c),
         replace: [...ids, "YOUR_WIFI", "YOUR_WIFI_PASSWORD"],
@@ -180,8 +182,8 @@ export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = 
   if (kind === "OTHER") {
     return [
       {
-        title: "Try it now",
-        body: "Paste this into a terminal. The answer has the wallet's address and balance. That is all there is to it: your device sends a message and gets an answer.",
+        title: t("Try it now"),
+        body: t("Paste this into a terminal. The answer has the wallet's address and balance. That is all there is to it: your device sends a message and gets an answer."),
         file: "Terminal",
         code: `curl ${c.gatewayUrl}/v1/hw/wallet \\
   -H "X-Electrorex-Route: ${c.route}" \\
@@ -189,42 +191,42 @@ export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = 
 `,
       },
       {
-        title: "Sign the messages in your code",
-        body: "That test sends the secret itself. A real device keeps it and sends a signature: the HMAC-SHA256 of the time, the method, the path, the route and the body, joined by dots. Almost every language can do it. Here is the whole thing in JavaScript, for Node.js 18 or newer. A device without a clock can call GET /v1/hw/time.",
+        title: t("Sign the messages in your code"),
+        body: t("That test sends the secret itself. A real device keeps it and sends a signature: the HMAC-SHA256 of the time, the method, the path, the route and the body, joined by dots. Almost every language can do it. Here is the whole thing in JavaScript, for Node.js 18 or newer. A device without a clock can call GET /v1/hw/time."),
         file: "board.mjs",
         code: signedRequest(c),
       },
       {
-        title: "One server for many machines?",
-        body: "Add each machine here as a board, so each one has its own wallet, limits and history. Your server speaks for all of them, using the route and secret of whichever one is acting.",
+        title: t("One server for many machines?"),
+        body: t("Add each machine here as a board, so each one has its own wallet, limits and history. Your server speaks for all of them, using the route and secret of whichever one is acting."),
       },
     ];
   }
   if (kind === "ARDUINO" && way === "module") {
     return [
-      ARDUINO_LIBRARY,
+      arduinoLibrary(t),
       {
-        title: "Upload this to the Wi-Fi module",
-        body: "Its only job is to give the Arduino internet. Any ESP8266 (NodeMCU, Wemos D1 mini) or ESP32 works. Fill in your Wi-Fi name and password.",
+        title: t("Upload this to the Wi-Fi module"),
+        body: t("Its only job is to give the Arduino internet. Any ESP8266 (NodeMCU, Wemos D1 mini) or ESP32 works. Fill in your Wi-Fi name and password."),
         file: "module.ino",
         code: moduleSketch(c),
         replace: [...ids, "YOUR_WIFI", "YOUR_WIFI_PASSWORD"],
       },
       {
-        title: "Upload this to the Arduino",
-        body: "This is where your own code goes. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong.",
+        title: t("Upload this to the Arduino"),
+        body: t("This is where your own code goes. The Serial Monitor (115200 baud) shows the wallet and its balance, or what went wrong."),
         file: "board.ino",
         code: ARDUINO_WITH_MODULE,
       },
       {
-        title: "Wire them together",
-        body: "The Arduino works at 5 V and the module at 3.3 V, so the last wire needs two resistors: 1k between pin 3 and the module, and 2k from there to GND. Without them the module can burn out. If each one has its own USB cable, skip the 5V wire.",
+        title: t("Wire them together"),
+        body: t("The Arduino works at 5 V and the module at 3.3 V, so the last wire needs two resistors: 1k between pin 3 and the module, and 2k from there to GND. Without them the module can burn out. If each one has its own USB cable, skip the 5V wire."),
         wires: [
-          ["Wi-Fi module", "Arduino Uno or Nano"],
+          [t("Wi-Fi module"), t("Arduino Uno or Nano")],
           ["GND", "GND"],
-          ["VIN or 5V", "5V"],
-          ["D6 (17 on an ESP32)", "Pin 2"],
-          ["D5 (16 on an ESP32)", "Pin 3, through the resistors"],
+          [t("VIN or 5V"), "5V"],
+          [t("D6 (17 on an ESP32)"), t("Pin 2")],
+          [t("D5 (16 on an ESP32)"), t("Pin 3, through the resistors")],
         ],
       },
     ];
@@ -232,10 +234,10 @@ export function connectSteps(kind: BoardKind, c: Credentials, way: ArduinoWay = 
   if (kind === "ARDUINO") {
     const [user, project] = c.route.split("/");
     return [
-      ARDUINO_LIBRARY,
+      arduinoLibrary(t),
       {
-        title: "Upload this sketch",
-        body: "This board has no internet, so it holds no secrets: the computer it is plugged into speaks for it.",
+        title: t("Upload this sketch"),
+        body: t("This board has no internet, so it holds no secrets: the computer it is plugged into speaks for it."),
         file: "board.ino",
         code: `#include <Electrorex.h>
 
@@ -252,9 +254,9 @@ void loop() {
 `,
       },
       {
-        title: "Start the bridge on that computer",
-        body: "It needs Node.js 18 or newer. Unzip the download, open a terminal in its bridge-node folder and run this. Change the port to the one your board uses, such as COM3 on Windows.",
-        link: { href: "/v1/sdk/linux-node.zip", label: "Download the bridge" },
+        title: t("Start the bridge on that computer"),
+        body: t("It needs Node.js 18 or newer. Unzip the download, open a terminal in its bridge-node folder and run this. Change the port to the one your board uses, such as COM3 on Windows."),
+        link: { href: "/v1/sdk/linux-node.zip", label: t("Download the bridge") },
         file: "Terminal",
         code: `npm install
 npm start -- \\
@@ -269,13 +271,13 @@ npm start -- \\
   }
   return [
     {
-      title: "Get the Python library",
-      body: "It is one file and needs nothing else. Unzip the download and work in that folder.",
-      link: { href: "/v1/sdk/raspberry-python.zip", label: "Download the library" },
+      title: t("Get the Python library"),
+      body: t("It is one file and needs nothing else. Unzip the download and work in that folder."),
+      link: { href: "/v1/sdk/raspberry-python.zip", label: t("Download the library") },
     },
     {
-      title: "Run this script",
-      body: `${whose} Save it next to electrorex.py and run it with python3 board.py.`,
+      title: t("Run this script"),
+      body: `${whose} ${t("Save it next to electrorex.py and run it with python3 board.py.")}`,
       file: "board.py",
       replace: ids,
       code: `from electrorex import ElectrorexDevice
@@ -298,7 +300,10 @@ export interface Recipe {
   code: Record<"wifi" | "cable" | "python" | "http", string>;
 }
 
-/** One line for each thing a wallet can do, in the language of the board. */
+/**
+ * One line for each thing a wallet can do, in the language of the board. Titles and bodies are translated
+ * where they are shown. The code is not, except the sentences between the messages of the "http" examples.
+ */
 export const RECIPES: Recipe[] = [
   {
     thing: "coin",

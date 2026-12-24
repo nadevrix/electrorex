@@ -1,3 +1,5 @@
+import type { Translate } from "./i18n";
+
 /** What a board does, as data, and everything that comes out of it (apps/gateway/src/machine). */
 export interface Part {
   id: string;
@@ -105,3 +107,21 @@ export const EXAMPLES: Array<{ id: string; art: "shop" | "dino" | "barrier" | "m
     },
   },
 ];
+
+/**
+ * The same machines in the language of the screen: their names, the labels of their parts and who they pay.
+ * That is what is shown, and what is saved when one is chosen. Ids and kinds stay as they are.
+ */
+export const examplesIn = (t: Translate): typeof EXAMPLES =>
+  EXAMPLES.map((e) => ({
+    ...e,
+    name: t(e.name),
+    body: t(e.body),
+    ask: t(e.ask),
+    machine: {
+      ...e.machine,
+      title: t(e.machine.title),
+      parts: e.machine.parts.map((p) => ({ ...p, label: t(p.label) })),
+      rules: e.machine.rules.map((r) => ({ ...r, then: r.then.map((s) => ("who" in s ? { ...s, who: t(s.who) } : s)) })),
+    },
+  }));

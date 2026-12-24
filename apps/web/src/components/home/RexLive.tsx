@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useT } from "@/lib/i18n";
 import { useInView, useLoop, useMotion } from "@/lib/motion";
 
 /*
@@ -174,6 +175,7 @@ export function RexLive({ look, className = "" }: { look: MutableRefObject<[numb
   const draw = useRef<Draw | null>(null);
   const [ready, setReady] = useState(false);
   const motion = useMotion();
+  const t = useT();
   const seen = useInView(box, 0.05);
   // When it last began to roar, and how much.
   const roar = useRef({ at: 1.5, size: 1, told: false });
@@ -234,7 +236,7 @@ export function RexLive({ look, className = "" }: { look: MutableRefObject<[numb
     >
       <img
         src="/art/rex.webp"
-        alt="Robotic Tyrannosaurus rex, the Electrorex mascot, looking out of the fog"
+        alt={t("Robotic Tyrannosaurus rex, the Electrorex mascot, looking out of the fog")}
         width={1099}
         height={862}
         className={`absolute inset-0 h-full w-full ${ready ? "opacity-0" : ""}`}
