@@ -1,6 +1,6 @@
 {
   "name": "@electrorex/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Electrorex SDK for boards that run Node.js: a wallet on Arbitrum that the board controls by itself. Also a client to manage many boards from a server.",
   "license": "MIT",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@electrorex/bridge-node",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "USB-serial <-> WebSocket bridge that connects network-less boards (Arduino, STM32) to the Electrorex gateway over one Server Key.",
   "license": "MIT",
   "private": true,

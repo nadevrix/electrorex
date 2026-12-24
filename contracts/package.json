@@ -1,6 +1,6 @@
 {
   "name": "@electrorex/contracts",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Solidity contracts for Electrorex: on-chain identity, data log and contract router for physical devices on Arbitrum",
