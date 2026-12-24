@@ -305,6 +305,10 @@ describe("gateway (off-chain mode, real Postgres)", () => {
       ws.send(JSON.stringify({ t: "ACK", id: "cmd_x", status: "OK" }));
       assert.equal((await next()).t, "ERR");
 
+      // A frame whose type is not text is answered, and the server goes on.
+      ws.send(JSON.stringify({ t: { toString: 1 } }));
+      assert.equal((await next()).t, "ERR");
+
       ws.send(JSON.stringify({ t: "AUTH_HELLO", route, mode: "device" }));
       const challenge = await next();
       assert.equal(challenge.t, "AUTH_CHALLENGE");

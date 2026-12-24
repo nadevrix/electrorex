@@ -20,7 +20,7 @@ type PoolOptions = Pick<pg.PoolConfig, "max" | "idleTimeoutMillis" | "stream">;
 export function createPool({ max = 10, idleTimeoutMillis = 30_000, stream }: PoolOptions = {}): pg.Pool {
   const local = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(config.databaseUrl);
   const ssl = config.databaseSsl ?? !local;
-  return new pg.Pool({
+  const pool = new pg.Pool({
     connectionString: config.databaseUrl,
     ssl: ssl ? { rejectUnauthorized: true } : false,
     max,
@@ -28,6 +28,9 @@ export function createPool({ max = 10, idleTimeoutMillis = 30_000, stream }: Poo
     ...(stream && { stream }),
     connectionTimeoutMillis: 10_000,
   });
+  // The database may close a connection that is waiting. Without a listener, that error would stop the server.
+  pool.on("error", (err) => console.warn("idle database connection closed:", err.message));
+  return pool;
 }
 
 const MIGRATIONS_DIR = "apps/gateway/migrations";

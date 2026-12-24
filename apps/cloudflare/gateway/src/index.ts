@@ -56,7 +56,6 @@ export class Gateway extends DurableObject {
 
   constructor(ctx: DurableObjectState, env: object) {
     super(ctx, env);
-    this.db.on("error", (err) => console.warn("idle database connection closed", err.message));
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"PING"}', '{"t":"PONG"}'));
     for (const socket of ctx.getWebSockets()) this.board(socket);
     void ctx.blockConcurrencyWhile(async () => {

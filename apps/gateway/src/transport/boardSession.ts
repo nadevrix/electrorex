@@ -128,7 +128,7 @@ export async function onBoardMessage(raw: string | Buffer, socket: BoardSocket, 
     send({ t: "ERR", error: (err as Error).message || "Invalid JSON" });
     return;
   }
-  const type = String(msg.t ?? "");
+  const type = typeof msg.t === "string" ? msg.t : "";
 
   try {
     if (type === "PING") {

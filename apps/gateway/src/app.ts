@@ -112,10 +112,13 @@ export async function buildGatewayApp(deps: GatewayAppDeps): Promise<GatewayApp>
     const authTimer = setTimeout(() => {
       if (!state.session) board.close(4001, "Authentication timeout");
     }, AUTH_TIMEOUT_MS);
-    socket.on("message", (raw: Buffer) => void onBoardMessage(raw, board, state, session));
+    socket.on("message", (raw: Buffer) => {
+      // Whatever a frame holds, it must never stop the server.
+      onBoardMessage(raw, board, state, session).catch((err) => app.log.error({ err }, "board frame failed"));
+    });
     socket.on("close", () => {
       clearTimeout(authTimer);
-      void onBoardClosed(board, session);
+      onBoardClosed(board, session).catch((err) => app.log.error({ err }, "board close failed"));
     });
   });
 
