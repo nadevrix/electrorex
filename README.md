@@ -7,19 +7,54 @@
 
 # A wallet for every microcontroller
 
+[![CI](https://github.com/nadevrix/electrorex/actions/workflows/ci.yml/badge.svg)](https://github.com/nadevrix/electrorex/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2ca866.svg)](./LICENSE)
-[![Arbitrum](https://img.shields.io/badge/Arbitrum-Sepolia-19724f.svg)](./contracts/src)
-[![Solidity 0.8.28](https://img.shields.io/badge/Solidity-0.8.28-111814.svg)](./contracts/hardhat.config.ts)
+[![Live on Arbitrum Sepolia](https://img.shields.io/badge/Arbitrum_Sepolia-live-19724f.svg)](https://sepolia.arbiscan.io/address/0x40f78b3f78c7e0060f7b0dcbee954080036a40a6)
+[![Solidity 0.8.28](https://img.shields.io/badge/Solidity-0.8.28-111814.svg)](./contracts/src)
 
-**[Open Electrorex](https://electrorex.pages.dev)**: it runs on Arbitrum Sepolia, with free test money.
+Electrorex gives an ESP32, an ESP8266, an Arduino or a Raspberry Pi its own wallet on Arbitrum. The board pays, gets paid, buys, holds tokens and NFTs, calls any contract and signs messages. It never holds a key and never needs gas.
 
-Electrorex gives an ESP32, an ESP8266, an Arduino or a Raspberry Pi its own wallet on Arbitrum. The board can pay, buy, sell, hold tokens and NFTs, use any contract and sign messages, like a person does with theirs. In its code, that is one line:
+And you do not have to write its firmware: **Rex**, the AI assistant, turns one sentence into a working machine that you can test in 3D before you buy a single part.
+
+[![The Electrorex home page](./docs/assets/screens/home.jpg)](https://electrorex.pages.dev)
+
+## Try it in 3 minutes
+
+No install, no wallet extension, no email, no real money.
+
+1. Open **[electrorex.pages.dev](https://electrorex.pages.dev)** and create an account: a username and a password.
+2. Tell Rex what to build, for example *"Open the gate when someone pays 0.001 ETH"*, or pick one of the ready machines.
+3. Press **Create this board**. It gets a real wallet on Arbitrum Sepolia, and the **Machine** tab shows the 3D scene, the parts to buy, where each wire goes, and the finished sketch.
+4. Press **Do it for real on Arbitrum**: the page takes the place of the board and its wallet moves test ETH on-chain. Every action links to Arbiscan.
+
+To run everything on your own computer instead, see [Run it locally](#run-it-locally).
+
+![A gate that Rex designed from one sentence, opening in the 3D simulator when someone pays](./docs/assets/screens/machine.jpg)
+
+## The problem
+
+A wallet has to keep a key, build and sign transactions, hold ETH for gas and talk to a node. A person does that with an app and a click. A microcontroller has a few kilobytes of memory, no browser, and nobody next to it to press "confirm". So today machines do not take part in the on-chain economy: someone's server does it for them, with a shared key and custom glue code.
+
+With Electrorex the board says what it wants, and the rest is done for it:
+
+| Step | A person | A board with Electrorex |
+| :--- | :--- | :--- |
+| Decide | The person | The code on the board |
+| Prepare the transaction | The website | The gateway |
+| Confirm | A click | The limits set by its owner |
+| Sign and send | Their wallet | The gateway, with that board's key |
+| Gas | The person | Sponsored by a relayer |
+| The purchase | Their balance | The board's own balance |
+
+Shops, tokens and contracts need no changes. With EIP-7702 the board itself is `msg.sender`, so they see one more ordinary address.
+
+## One line on the board
 
 ```cpp
 #include <WiFi.h>
 #include <Electrorex.h>
 
-ElectrorexDevice board("https://your-gateway.example.com", "alice/kiosks/entrance", "sec_live_...");
+ElectrorexDevice board("https://electrorex.pages.dev", "alice/kiosks/entrance", "sec_live_...");
 
 void setup() {
   WiFi.begin("wifi", "password");
@@ -32,57 +67,39 @@ void setup() {
 void loop() { board.loop(); }
 ```
 
-## Say it, and Rex builds it
-
-You do not need to know how to program. Rex, the assistant in the dashboard, turns a sentence into a machine:
-
-> *My greenhouse: when the soil is dry, water it for 5 seconds and write the reading on the blockchain.*
-
-1. **It prepares everything.** Which parts to buy, where each wire goes, and the program of the board with its key already inside.
-2. **You see it working.** A 3D scene runs the same rules as the program: press the button, dry the soil, pay.
-3. **You can do it for real before you have the board.** The page takes its place, with its wallet, and moves test money on Arbitrum.
-
-Rex also explains why a payment failed, and prepares limits, pauses, orders and approved contracts. It only proposes: nothing changes until the owner accepts the card. It never sees a key or a secret and cannot take money out.
-
-The model does not write the program. It fills in a description of the machine (parts and rules), which the gateway checks. The program, the wires and the scene come out of that description, so a wrong answer cannot become code that does something else. The model is Claude Haiku 5.5, through the official library of Anthropic. `CLAUDE_MODEL` chooses another Claude, and `AI_URL`, `AI_MODEL` and `AI_KEY` any model with an OpenAI-style API. When the model is busy, the questions wait in line. The ready machines work without any model.
-
-## Why it is needed
-
-A wallet has to keep a key, build and sign transactions, hold ETH for gas and talk to a node. A person does it with an app and a click. A microcontroller has a few kilobytes of memory, no browser, and nobody next to it to press "confirm".
-
-So the board says what it wants, and Electrorex does the rest:
-
-| Step | A person | A board with Electrorex |
-| :--- | :--- | :--- |
-| Decide | The person | The code of the board |
-| Prepare the transaction | The website | The gateway |
-| Confirm | A click | The limits set by its owner |
-| Sign and send | Their wallet | The gateway, with the key of that board |
-| Gas | The person | Paid by Electrorex |
-| The purchase | Their balance | The balance of the board |
-
-The shops, tokens and contracts belong to other people. Nothing has to be adapted for a board: they just see a normal address.
-
-## What a board can do
-
 | | Arduino (ESP32, ESP8266) | Python (Raspberry Pi) |
 | :--- | :--- | :--- |
-| Know its balance | `wallet.balance("USDC")` | `wallet.balance("USDC")` |
+| Balance | `wallet.balance("USDC")` | `wallet.balance("USDC")` |
 | Pay | `wallet.send(shop, "0.01")` | `wallet.send(shop, "0.01")` |
 | Pay with a token | `wallet.send(shop, "1.50", "USDC")` | `wallet.send(shop, "1.50", "USDC")` |
-| Use a contract | `wallet.call(store, "buy(uint256)", "[7]", "0.002")` | `wallet.call(store, "buy(uint256)", [7], value="0.002")` |
+| Call a contract | `wallet.call(store, "buy(uint256)", "[7]", "0.002")` | `wallet.call(store, "buy(uint256)", [7], value="0.002")` |
 | Get paid | `wallet.waitForPayment("0.01")` | `wallet.wait_for_payment("0.01")` |
-| Read a contract, free | `wallet.read(...)` | `wallet.read(...)` |
+| Read a contract (no transaction) | `wallet.read(store, "priceOf(uint256) returns (uint256)", "[7]", doc)` | `wallet.read(store, "priceOf(uint256) returns (uint256)", [7])` |
 | Give away an NFT | `wallet.sendNft(collection, "42", winner)` | `wallet.send_nft(collection, 42, winner)` |
 | Sign a message | `wallet.sign("door opened")` | `wallet.sign("door opened")` |
 
-Boards without internet, such as an Arduino Uno, do the same through a small Wi-Fi module or a computer they are plugged into. For boards that run Node.js, the same SDK is in [TypeScript](./packages/sdk-ts).
+The same SDK exists in [Arduino](./packages/sdk-arduino), [Python](./packages/sdk-python) and [TypeScript](./packages/sdk-ts). A board without internet, such as an Arduino Uno, uses a small Wi-Fi module or a USB cable to a computer. Anything else that can send an HTTPS request can have a wallet too: the whole protocol is in [docs/02-hardware-protocol.md](./docs/02-hardware-protocol.md).
 
-Is your device not here? If it can send a web request, it can have a wallet: a server, a PLC, any microcontroller. Choose **Any other device or server** when you add it, and the dashboard gives you the messages to send. The whole protocol is in [docs/02](./docs/02-hardware-protocol.md).
+A mistake is rejected before anything is sent, with a reason a person can read: `Not enough ETH: the wallet has 0.001 and this needs 0.002`.
 
-There is one SDK, and it goes inside the board: from there it controls its wallet completely. Your website or app needs nothing from us. It meets the board on Arbitrum, through your contract or its address, as with any other wallet.
+## Rex: say it, and it is built
 
-**The owner stays in control** from the dashboard: load the wallet, take the money out, set how much ETH the board can spend per day, limit it to approved contracts, or pause it.
+> *My greenhouse: when the soil is dry, water it for 5 seconds and write the reading on the blockchain.*
+
+1. **Rex designs the machine.** Which parts to buy, which pin each wire goes to, and the complete sketch for that board.
+2. **You see it work.** A 3D scene runs the same rules as the sketch: press the button, dry the soil, pay.
+3. **You run it for real before you own the hardware.** The page stands in for the board and uses its real wallet on Arbitrum Sepolia.
+
+Rex also explains why a payment failed, and prepares limits, pauses, orders and approved contracts.
+
+**How the AI is kept safe**
+
+- **It only proposes.** Rex answers with a card; nothing changes until the owner presses its button.
+- **It never writes code directly.** The model fills in a description of the machine (parts and rules). The gateway validates that description and generates the sketch, the wiring and the scene from it, so a wrong answer cannot turn into firmware that does something else.
+- **It never sees a secret.** No wallet key and no board secret reaches the model; the gateway inserts the board's credentials into the sketch afterwards. Rex cannot move money.
+- **It has a budget.** 100 messages per account per day and 2,000 in total.
+
+The model is Claude Haiku 5.5 through the official Anthropic SDK. `CLAUDE_MODEL` selects another Claude model, and `AI_URL`, `AI_MODEL` and `AI_KEY` point Rex at any model that speaks the chat-completions format. The ready-made machines work with no model at all.
 
 ## How it works
 
@@ -91,74 +108,105 @@ flowchart LR
     ESP["ESP32 / ESP8266 / Raspberry Pi"] -->|"HTTPS or WebSocket, signed"| GW
     ARD["Arduino"] -->|"cable"| BR["Wi-Fi module<br/>or a computer"] --> GW
     ANY["Any other device or server"] -->|"HTTPS, signed"| GW
-    WEB["Dashboard of the owner"] --> GW
+    WEB["Owner's dashboard"] --> GW
     subgraph Electrorex
       GW["Gateway<br/>limits · keys · queue"] <--> DB[("PostgreSQL")]
     end
-    GW -->|"transaction, gas paid by the relayer"| W["Wallet of the board<br/>EIP-7702 account"]
+    GW -->|"transaction, gas paid by the relayer"| W["Board's wallet<br/>EIP-7702 account"]
     subgraph Arbitrum
       W --> T["Shops, tokens, NFTs"]
-      W -.->|"rules of the owner"| R["ElectrorexRegistry"]
+      W -.->|"owner's rules"| R["ElectrorexRegistry"]
     end
 ```
 
-1. The board asks for an action, signed with its secret. The secret is not the key of the wallet, and it never travels.
-2. The gateway checks the limits and the balance and tries the action. A mistake is answered at once, in words: `The action would fail: sold out.`
-3. It signs with the key of that board, kept encrypted, and a relayer sends it and pays the gas. With EIP-7702 the board is `msg.sender`, so every contract treats it as any other wallet.
+1. The board asks for an action and signs the request with its secret (HMAC-SHA256). The secret is not the wallet key, and it is never sent over the network.
+2. The gateway checks the owner's limits and the balance, and simulates the action. A failure is answered at once: `The action would fail: sold out.`
+3. The gateway signs with that board's key, which it keeps encrypted, and a relayer submits the transaction and pays the gas. Through EIP-7702 the board's own address is `msg.sender`.
 4. The board gets the result, and the owner sees it in the dashboard.
 
-Retrying the same action never pays twice, and each project is isolated from the others.
+**The owner stays in control:** fund the wallet, withdraw from it, cap the ETH it can spend per day, restrict it to approved contracts, rotate its secret, or pause it.
 
-## Try it on your computer
+**A payment is never sent twice.** Each action carries an `event_id`; the transaction is signed and stored before it is broadcast, so a server that stops halfway resends the same signed transaction. `pnpm test:cut` kills the server in the middle of a payment to prove it.
 
-You need Node.js 20.10 or newer and pnpm 10 or newer. No accounts, keys or real money.
+## Networks
+
+The dashboard has a network switch. A network that the gateway has not opened stays visible, marked **Soon**, and cannot be selected.
+
+| | Network | Status |
+| :--- | :--- | :--- |
+| **Testnet** | Arbitrum Sepolia | Live, with free test ETH |
+| **Mainnet** | Arbitrum One | Soon: it opens after the audit and the items under [Limits](#limits) |
+
+Deployed on Arbitrum Sepolia:
+
+| Contract | Address |
+| :--- | :--- |
+| `ElectrorexRegistry`: who owns each board, and the owner's rules | [`0x40f78b3f78c7e0060f7b0dcbee954080036a40a6`](https://sepolia.arbiscan.io/address/0x40f78b3f78c7e0060f7b0dcbee954080036a40a6) |
+| `ElectrorexDeviceAccount`: the EIP-7702 account every board wallet delegates to | [`0x54caec70ed8ee02785b768f37a7722f7063c95e2`](https://sepolia.arbiscan.io/address/0x54caec70ed8ee02785b768f37a7722f7063c95e2) |
+| `DemoStore`: a third-party shop used in the examples | [`0xd9309547c396132480a150bbf3687f28ff1da1b8`](https://sepolia.arbiscan.io/address/0xd9309547c396132480a150bbf3687f28ff1da1b8) |
+
+Neither core contract has an admin or an upgrade path, and neither holds funds. A network is opened on purpose, never by accident: it must be named in `ENABLED_CHAINS` and both contracts must be deployed there, or the gateway refuses to start. The steps for Arbitrum One are in [docs/03 §8](./docs/03-arbitrum-contratos-y-custodia.md).
+
+## Run it locally
+
+You need Node.js 22.13 or newer and pnpm 10 or newer. No accounts, no keys, no database to install.
 
 ```bash
 pnpm install
-pnpm dev:local    # a local network, a demo store and the gateway
+pnpm dev:local    # a local chain, a demo store and the gateway
 pnpm dev:web      # in another terminal: http://localhost:3000
 ```
 
-Create an account, add a board and follow its steps. Paste the address of its wallet in the first terminal to load it with play money. That terminal also shows the address of the demo store.
+Create an account, add a board and follow its steps. Paste its wallet address into the first terminal to fund it with play ETH; that terminal also prints the address of the demo store.
 
-## Use it on Arbitrum Sepolia
-
-1. Copy `.env.example` to `.env` and fill in the keys. Never commit them.
-2. Deploy the two contracts: `DEPLOYER_PRIVATE_KEY=0x... pnpm --filter @electrorex/contracts deploy:sepolia`. The gateway finds their addresses on its own.
-3. Start everything with `pnpm dev`.
-
-To publish it on Cloudflare: `pnpm deploy:cloudflare`. Details in [docs/05](./docs/05-stack-tecnologico-y-roadmap.md).
+To point your own gateway at Arbitrum Sepolia, copy `.env.example` to `.env`, fill in the keys and run `pnpm dev`. The contracts above are reused: they have no owner. To publish on Cloudflare, run `pnpm deploy:cloudflare` ([docs/05](./docs/05-stack-tecnologico-y-roadmap.md), in Spanish).
 
 ## Tests
 
 ```bash
 pnpm typecheck
-pnpm test          # contracts, SDK and gateway
-pnpm test:python
-pnpm test:e2e      # a board buys, pays and signs on a local network
+pnpm test          # contracts (18), SDK (28) and gateway (87)
+pnpm test:python   # Python SDK and USB bridge (32)
+pnpm test:e2e      # a board buys, pays and signs against real contracts on a local chain
 
 cd apps/gateway
-pnpm test:edge     # the same tests, through what answers in Cloudflare
-pnpm test:cut      # stops the server in the middle of a payment: it is paid once, never twice
+pnpm test:edge     # the same gateway tests, through the Cloudflare request handler
+pnpm test:cut      # kills the server in the middle of a payment: it is paid once
 ```
 
-## What is where
+All of it runs on every push ([CI](./.github/workflows/ci.yml)).
+
+## Repository
 
 | Folder | What it is |
 | :--- | :--- |
-| `apps/gateway` | The backend: API, limits, keys and transactions |
+| `contracts` | The account of each board, the registry with its owner's rules, and a demo store |
+| `apps/gateway` | The backend: API, limits, keys, transaction queue and Rex |
 | `apps/web` | The website, the dashboard and the 3D scene |
-| `apps/cloudflare` | What runs the gateway and the website on Cloudflare |
-| `contracts` | The account of each board, the rules of its owner, and a demo store |
-| `packages/sdk-arduino` | The SDK of the board, for ESP32, ESP8266 and Arduino |
-| `packages/sdk-python` | The same SDK for Raspberry Pi, and a USB bridge |
-| `packages/sdk-ts` | The same SDK for Node.js, and a client to manage many boards from a server |
-| `packages/bridge-node` | USB bridge for several boards |
-| `docs` | [Hardware protocol](./docs/02-hardware-protocol.md), [REST API](./docs/04-platform-api.md), and the design documents in Spanish |
+| `apps/cloudflare` | Runs the gateway (a Durable Object) and the website on Cloudflare |
+| `packages/sdk-arduino` | The SDK for ESP32, ESP8266 and Arduino |
+| `packages/sdk-python` | The SDK for Raspberry Pi, and a USB bridge |
+| `packages/sdk-ts` | The SDK for Node.js, and a client to manage many boards from a server |
+| `packages/bridge-node` | A USB bridge for several boards |
+| `docs` | [Hardware protocol](./docs/02-hardware-protocol.md) and [REST API](./docs/04-platform-api.md) in English; design documents in Spanish |
 
-## State of the project
+The dashboard says *board*, *project* and *order*; the API and the code say `device`, `server` and `command`.
 
-It works on a test network. The contracts have not been audited, and the encryption key of the wallets lives in the environment of the server, so **do not use it with real money yet**. The daily limit counts ETH, not tokens. The programs that Rex prepares compile for ESP32, ESP8266 and Arduino, but they still have to be tried on more real boards.
+## Limits
+
+What this version does not do yet. Read it before trusting it with anything valuable.
+
+- **Test network only.** The contracts have not been audited, and the key that encrypts the wallets lives in the server's environment instead of a key management service.
+- **Custodial.** The gateway holds each board's key. That is what lets a tiny board have a wallet, and it means you trust whoever runs the gateway. The API also supports boards that keep their own key and sign on the device.
+- **The daily limit counts ETH, not tokens.** A board that holds valuable tokens should be restricted to approved contracts.
+- **Pausing is enforced by the gateway.** The approved-contracts list is enforced on-chain as well, for every sponsored action; the pause is not sent on-chain yet.
+- **No cap on boards per account or on sponsored gas per day.** The relayer therefore holds only a small test balance.
+- **Not run on real hardware yet.** The SDK and the sketches that Rex generates compile for ESP32, ESP8266 and Arduino AVR, and the protocol is covered by host tests, but nobody has flashed them onto a board so far.
+- **No account recovery.** There is no email, so a lost password cannot be reset.
+
+## How it was built
+
+Electrorex was built by one person, with Claude Code as a pair programmer for most of the code and documentation, and with Claude Haiku 5.5 inside the product as Rex. The 3D objects and the short film on the home page are modelled and rendered with code ([`tools/art`](./tools/art)); the sources and licences of every image are in [`apps/web/public/art/CREDITS.txt`](./apps/web/public/art/CREDITS.txt).
 
 ## License
 

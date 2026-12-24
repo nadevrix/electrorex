@@ -1,16 +1,29 @@
-# Política de Seguridad (`Security Policy`)
+# Security policy
 
-Electrorex administra credenciales de hardware (`HMAC` / `ECDSA`) y llaves EVM custodiadas para dispositivos físicos. Agradecemos reportes responsables.
+Electrorex keeps the keys of the wallets of physical devices, so we take reports seriously.
 
-## Versiones Soportadas
+## Supported versions
 
-- Rama `main` (**v2 · Arbitrum**) — Activamente mantenida.
+Only the `main` branch, which is what runs at https://electrorex.pages.dev. It works on **Arbitrum Sepolia, a test network**: there is no real money in it yet.
 
-## Cómo Reportar una Vulnerabilidad
+## Reporting a vulnerability
 
-**No** abras un Issue público para vulnerabilidades de seguridad críticas (exposición de llaves privadas, bypass de autenticación multi-tenant, robo de fondos o drenado de `Relayer`).
+Please **do not open a public issue** for anything that could expose keys, let one account reach the boards of another, move funds, or drain the relayer.
 
-En su lugar, reporta de forma privada a través de **GitHub Security Advisories** en el repositorio oficial o contactando directamente al mantenedor del proyecto con:
-1. Descripción del vector y módulo afectado (`contracts`, `gateway`, `sdk`).
-2. Pasos mínimos reproducibles o prueba de concepto en testnet (`Arbitrum Sepolia`).
-3. Impacto estimado y mitigación sugerida si aplica.
+Report it in private through [GitHub Security Advisories](https://github.com/nadevrix/electrorex/security/advisories/new), with:
+
+1. The part affected (`contracts`, `gateway`, `web` or an SDK) and what an attacker gains.
+2. The shortest steps that reproduce it, on Arbitrum Sepolia or on a local network (`pnpm dev:local`).
+3. A fix, if you have one in mind.
+
+We answer within a few days and credit you in the fix, unless you prefer otherwise.
+
+## What is already known
+
+These are limits of the current version, not reports we are waiting for. They are tracked in [docs/05](./docs/05-stack-tecnologico-y-roadmap.md) and must be closed before Arbitrum One is opened:
+
+- The contracts have not been audited.
+- `MASTER_KEY`, which encrypts the keys of the wallets, lives in the environment of the server and not in a key management service.
+- The daily spending limit counts ETH, not tokens.
+- Pausing a board is enforced by the gateway. The registry supports it on-chain, but the dashboard does not send it yet.
+- There is no cap on boards per account or on gas per day, so the relayer holds only a small test balance.

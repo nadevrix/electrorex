@@ -22,7 +22,7 @@
 
 ### Pasos
 
-1. Publicar los contratos ([03 §6](./03-arbitrum-contratos-y-custodia.md)). Las dos direcciones quedan anotadas solas.
+1. Los contratos de Arbitrum Sepolia ya están publicados ([03 §6](./03-arbitrum-contratos-y-custodia.md)) y sus direcciones, anotadas en `contracts/deployments/`. Para otra red, ver [03 §8](./03-arbitrum-contratos-y-custodia.md).
 2. Escribir los secretos en `.secrets/cloudflare.env`, que no entra al repositorio. La lista está en `scripts/deploy-cloudflare.sh`.
 3. Cargar con ETH la cuenta de `RELAYER_PRIVATE_KEY`.
 4. `pnpm deploy:cloudflare`: prepara la web, actualiza la base y publica todo.
@@ -32,13 +32,13 @@
 
 ## 3. Repositorio
 
-Es público, con licencia MIT. No entran secretos, llaves ni archivos generados. `.env.example` lista las variables, sin valores.
+Es público, con licencia MIT. No entran secretos, llaves ni archivos generados. `.env.example` lista todas las variables, sin valores secretos. Cada cambio pasa por las pruebas en GitHub Actions (`.github/workflows/ci.yml`).
 
 ## 4. Próximos pasos
 
 | Etapa | Qué |
 | :--- | :--- |
 | **Hecho** | Wallet básica: saldo, enviar, NFT, usar y leer contratos, firmar. Límites, panel nuevo, SDK de Arduino, Python y TypeScript, y tienda de ejemplo. Contratos en Arbitrum Sepolia, publicación en Cloudflare, y Rex, que arma la máquina y la muestra funcionando. |
-| **Ahora** | Probar con placas reales. |
+| **Ahora** | Probar con placas reales. Interruptor de red en el panel: `Testnet` funciona y `Mainnet` avisa `Soon`. |
 | **Después** | Acciones listas: `swap`, `buyNFT` y `sellNFT`. Límite diario también para tokens. |
-| **Antes del dinero real** | Llaves en un KMS, auditoría de los contratos, recuperación de cuentas y planes de pago. |
+| **Antes del dinero real** | Llaves en un KMS, auditoría de los contratos, recuperación de cuentas y planes de pago. Tope de placas por cuenta y de gas por día, para que nadie gaste el saldo del relayer. Pausa también en Arbitrum, y número de reglas estricto en el registro. Recién entonces se abre Arbitrum One ([03 §8](./03-arbitrum-contratos-y-custodia.md)). |

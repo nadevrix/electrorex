@@ -1,28 +1,46 @@
-# Contribuir a Electrorex
+# Contributing to Electrorex
 
-¡Gracias por ayudar a construir **Electrorex**, la plataforma Open Source de Wallets EVM (`0x...`), datos inmutables y contratos inteligentes en **Arbitrum** para electrónica física!
+Thank you for helping. Electrorex gives every microcontroller its own wallet on Arbitrum; the short tour of the idea and of the words we use is in [AGENTS.md](./AGENTS.md) (in Spanish, like the design documents in `docs/`).
 
----
+## Where things are
 
-## Arquitectura del Monorepo
+| Folder | What it is |
+| :--- | :--- |
+| `contracts/` | Solidity 0.8.28 with Hardhat 3 and viem: the account of each board and the rules of its owner |
+| `apps/gateway/` | The backend. Layers: `transport/` → `modules/` → `chain/` → `infra/`, plus `assistant/` and `machine/` for Rex |
+| `apps/web/` | The website and the dashboard: Next.js, exported as plain files |
+| `apps/cloudflare/` | What runs the gateway and the website on Cloudflare |
+| `packages/` | The SDK of the board in Arduino, Python and TypeScript, and the USB bridge |
+| `docs/` | The specification. English: hardware protocol and REST API. Spanish: design documents |
 
-- `contracts/` — Smart contracts en Solidity (`Hardhat` + `viem`, layout `src/` compatible con Foundry).
-- `apps/gateway/` — Backend Fastify (Monolito modular en capas: `transport/` → `modules/` → `chain/` → `infra/`).
-- `apps/web/` — Panel Next.js App Router (mobile-first desde `360px`).
-- `packages/` — SDKs ligeros para hardware (`sdk-arduino`, `sdk-python`, `sdk-ts`, `bridge-node`).
-- `docs/` — Especificación técnica viva (`01` a `07`).
+## Before you open a pull request
 
----
+You need Node.js 22.13 or newer and pnpm 10 or newer. Nothing else: the tests bring their own database and their own local network.
 
-## Reglas para Pull Requests
+```bash
+pnpm install
+pnpm typecheck
+pnpm test          # contracts, SDK and gateway
+pnpm test:python
+pnpm test:e2e      # a board buys, pays and signs on a local network
+pnpm build
+```
 
-1. **Documentación primero:** Si cambias un esquema de DB, endpoint o flujo de protocolo, actualiza el documento correspondiente en `docs/` antes o en el mismo PR.
-2. **Cero secretos o builds en Git:** Nunca subas `.env`, llaves privadas (`0x...`), API keys (Render, Neon, Alchemy) ni carpetas `dist/`, `.next/` o `artifacts/`.
-3. **Mensajes de commit convencionales:** Usa prefijos claros como `feat(gateway):`, `fix(web):`, `feat(contracts):`, `docs:`, `chore:`.
-4. **Tests obligatorios:** Antes de abrir PR, verifica que compilen y pasen los tests locales:
-   ```bash
-   pnpm install
-   pnpm --filter @electrorex/contracts test
-   pnpm --filter @electrorex/gateway test
-   pnpm build
-   ```
+The same commands run on every pull request (`.github/workflows/ci.yml`).
+
+## Rules
+
+1. **Documentation first.** A change to the protocol, the database or an endpoint is written in `docs/` in the same pull request. If the code and the document disagree, one of them is wrong.
+2. **No secrets and nothing generated in Git.** No `.env`, keys, API keys, `dist/`, `.next/` or `artifacts/`.
+3. **Only real data on screen.** The dashboard never pretends that a payment happened.
+4. **Errors in plain words:** what happened and what to do next.
+5. **Every screen works from 360 px wide.**
+6. **A fix comes with the test that would have caught it.**
+
+## Commits
+
+One change per commit, written as what the project does after it, in the imperative: `Open a network only when it is named and its contracts are deployed`. A prefix for the area (`gateway:`, `web:`, `contracts:`, `docs:`) is welcome when it helps.
+
+## Security
+
+Do not open a public issue for a vulnerability. See [SECURITY.md](./SECURITY.md).
