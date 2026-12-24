@@ -195,6 +195,7 @@ export class EvmAdapter implements ChainAdapter {
       chainId: net.chainId,
       explorerBaseUrl: net.explorerBaseUrl,
       registryAddress: net.registryAddress,
+      isTestnet: net.isTestnet,
       registryExplorerUrl: net.registryAddress ? this.explorerAddressUrl(chain, net.registryAddress) : null,
       accountImplAddress: net.accountImplAddress,
       liveEnabled: this.isLive(chain),

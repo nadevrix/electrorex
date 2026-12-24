@@ -108,12 +108,12 @@ What a board does, as data: its parts and its rules. The wires, the program and 
 ### Platform
 | Method & path | Notes |
 | :--- | :--- |
-| `GET /health` | `{ok, service, version, db, defaultChain, liveEnabled, chains:{"arbitrum-sepolia": ChainStatus, "arbitrum-one": ChainStatus}}` |
+| `GET /health` | `{ok, service, version, db, defaultChain, enabledChains, liveEnabled, chains:{"arbitrum-sepolia": ChainStatus, "arbitrum-one": ChainStatus}}`. `enabledChains` lists the networks where projects can be created; the dashboard shows the others as "Soon". |
 | `GET /v1/overview` | Dashboard KPIs: `{user, defaultChain, chainStatus, counts:{servers, devices, devicesOnline, events, eventsConfirmed, eventsSigned, eventsQueued, eventsFailed, events24h, contracts, apiKeys}, recentEvents:[Event]}`. `eventsConfirmed` counts `TX_CONFIRMED` only; `eventsSigned` counts `OFFCHAIN_SIGNED`. |
 | `GET /v1/ticker` | Public, anonymized network activity: `{chain, chainName, registryAddress, devicesOnline, devicesTotal, recent:[{chain, action, kind, value, unit, status, txShort}]}` (no routes or usernames). |
 | `GET /v1/sdk/{arduino,raspberry-python,linux-node}.zip` | SDK downloads. |
 
-`ChainStatus` = `{chain, name, chainId, explorerBaseUrl, registryAddress, registryExplorerUrl, liveEnabled, relayerAddress, ownerAddress}`
+`ChainStatus` = `{chain, name, chainId, isTestnet, explorerBaseUrl, registryAddress, registryExplorerUrl, accountImplAddress, liveEnabled, relayerAddress, ownerAddress}`
 
 ---
 

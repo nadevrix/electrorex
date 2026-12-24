@@ -102,11 +102,36 @@ export function parseChainKey(raw?: string | null): SupportedChainKey {
   return isChainKey(raw) ? raw : config.defaultChain;
 }
 
-/** Chains on which new servers may be created: the default chain plus any chain with a registry. */
+/**
+ * Networks opened besides the default one, from ENABLED_CHAINS. A network is never opened by accident:
+ * it has to be named, and both of its contracts have to be deployed. Until then the dashboard shows it as "Soon".
+ */
+function extraChains(): SupportedChainKey[] {
+  const named = (env.ENABLED_CHAINS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const key of named) {
+    if (!isChainKey(key)) throw new Error(`ENABLED_CHAINS: '${key}' is not a known network. Use ${CHAIN_KEYS.join(" or ")}.`);
+    const net = CHAIN_CONFIGS[key];
+    if (!net.registryAddress || !net.accountImplAddress) {
+      throw new Error(`ENABLED_CHAINS: ${net.name} has no contracts yet. Deploy them, or set REGISTRY_ADDRESS_ and DEVICE_ACCOUNT_ADDRESS_ for it.`);
+    }
+  }
+  return named as SupportedChainKey[];
+}
+
+/** Networks on which new projects may be created: the default one, and those opened in ENABLED_CHAINS. */
 export function enabledChains(): SupportedChainKey[] {
-  return CHAIN_KEYS.filter(
-    (k) => k === config.defaultChain || CHAIN_CONFIGS[k].registryAddress !== null
-  );
+  return CHAIN_KEYS.filter((k) => k === config.defaultChain || config.extraChains.includes(k));
+}
+
+/** A misspelled network must not silently become another one. */
+function defaultChain(): SupportedChainKey {
+  const raw = (env.DEFAULT_CHAIN ?? "").trim();
+  if (!raw) return DEFAULT_NETWORK;
+  if (!isChainKey(raw)) throw new Error(`DEFAULT_CHAIN: '${raw}' is not a known network. Use ${CHAIN_KEYS.join(" or ")}.`);
+  return raw;
 }
 
 const relayerPrivateKey = privateKey("RELAYER_PRIVATE_KEY");
@@ -118,7 +143,8 @@ export const config = {
   host: env.HOST || "0.0.0.0",
   databaseUrl: env.DATABASE_URL || "postgres://electrorex:electrorex@127.0.0.1:5432/electrorex",
   databaseSsl: env.DATABASE_SSL === "true" ? true : env.DATABASE_SSL === "false" ? false : null,
-  defaultChain: isChainKey(env.DEFAULT_CHAIN) ? env.DEFAULT_CHAIN : DEFAULT_NETWORK,
+  defaultChain: defaultChain(),
+  extraChains: extraChains(),
   /** Native coin a new device may spend in 24 hours. */
   defaultDailySpendWei: ether("DEFAULT_DAILY_SPEND_ETH", "0.05"),
   /** Most gas the relayer pays for a single device action. */
@@ -155,4 +181,4 @@ export const config = {
   trustProxy: int("TRUST_PROXY", 0, 0, 10),
 };
 
-export const GATEWAY_VERSION = "0.2.0";
+export const GATEWAY_VERSION = "0.3.0";

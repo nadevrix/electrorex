@@ -8,6 +8,8 @@ export interface ChainStatusInfo {
   chain: SupportedChainKey;
   name: string;
   chainId: number;
+  /** Its money is worth nothing: free to try. */
+  isTestnet: boolean;
   explorerBaseUrl: string;
   registryAddress: Address | null;
   registryExplorerUrl: string | null;

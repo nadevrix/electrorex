@@ -65,6 +65,9 @@ describe("gateway (off-chain mode, real Postgres)", () => {
       assert.equal(res.status, 400);
       const health = await api(ctx.app, "GET", "/health");
       assert.deepEqual(health.body.enabledChains, ["arbitrum-sepolia"]);
+      // What the dashboard draws its network switch from.
+      assert.equal(health.body.chains["arbitrum-sepolia"].isTestnet, true);
+      assert.equal(health.body.chains["arbitrum-one"].isTestnet, false);
     });
   });
 
@@ -302,11 +305,11 @@ describe("gateway (off-chain mode, real Postgres)", () => {
           take();
         });
 
-      ws.send(JSON.stringify({ t: "ACK", id: "cmd_x", status: "OK" }));
-      assert.equal((await next()).t, "ERR");
-
       // A frame whose type is not text is answered, and the server goes on.
       ws.send(JSON.stringify({ t: { toString: 1 } }));
+      assert.equal((await next()).t, "ERR");
+
+      ws.send(JSON.stringify({ t: "ACK", id: "cmd_x", status: "OK" }));
       assert.equal((await next()).t, "ERR");
 
       ws.send(JSON.stringify({ t: "AUTH_HELLO", route, mode: "device" }));

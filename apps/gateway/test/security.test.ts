@@ -58,6 +58,23 @@ describe("settings", () => {
     assert.match(start({}).stderr, /MASTER_KEY is required in production/);
     assert.equal(start({ NODE_ENV: "development" }).status, 0);
   });
+
+  it("opens another network only when it is named and its contracts are deployed", () => {
+    const start = (env: Record<string, string>) =>
+      spawnSync(process.execPath, ["--import", "tsx", "-e", 'const { enabledChains } = await import("./src/config/env.ts"); console.log(enabledChains().join(","))'], {
+        env: { PATH: process.env.PATH, NODE_ENV: "development", ...env },
+        encoding: "utf8",
+      });
+    const contracts = { REGISTRY_ADDRESS_ARBITRUM_ONE: `0x${"11".repeat(20)}`, DEVICE_ACCOUNT_ADDRESS_ARBITRUM_ONE: `0x${"22".repeat(20)}` };
+    assert.equal(start({}).stdout.trim(), "arbitrum-sepolia");
+    // Having the contracts is not enough: the network has to be named.
+    assert.equal(start(contracts).stdout.trim(), "arbitrum-sepolia");
+    assert.equal(start({ ...contracts, ENABLED_CHAINS: "arbitrum-one" }).stdout.trim(), "arbitrum-sepolia,arbitrum-one");
+    assert.match(start({ ENABLED_CHAINS: "arbitrum-one" }).stderr, /Arbitrum One has no contracts yet/);
+    assert.match(start({ ...contracts, REGISTRY_ADDRESS_ARBITRUM_ONE: "", ENABLED_CHAINS: "arbitrum-one" }).stderr, /has no contracts yet/);
+    assert.match(start({ ENABLED_CHAINS: "arbitrum-two" }).stderr, /not a known network/);
+    assert.match(start({ DEFAULT_CHAIN: "arbitrum" }).stderr, /not a known network/);
+  });
 });
 
 describe("webhook addresses", () => {
