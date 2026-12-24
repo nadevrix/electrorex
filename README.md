@@ -21,6 +21,7 @@ And you do not have to write its firmware: **Rex**, the AI assistant, turns one 
 ## Try it in 3 minutes
 
 No install, no wallet extension, no email, no real money.
+The site is in English, with Spanish and Portuguese one click away (`EN · ES · PT`).
 
 1. Open **[electrorex.pages.dev](https://electrorex.pages.dev)** and create an account: a username and a password.
 2. Tell Rex what to build, for example *"Open the gate when someone pays 0.001 ETH"*, or pick one of the ready machines.
