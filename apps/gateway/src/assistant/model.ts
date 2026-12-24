@@ -43,24 +43,6 @@ export function readAnswer(raw: unknown): ChatAnswer {
   };
 }
 
-/** The first model that can answer does. */
-export const firstOf = (...models: Ai[]): Ai => async (request) => {
-  let allUsedUp = true;
-  let soonest: number | undefined;
-  for (const [i, model] of models.entries()) {
-    try {
-      return await model(request);
-    } catch (err) {
-      if (!(err instanceof AiUnavailableError)) throw err;
-      allUsedUp &&= err.usedUp;
-      if (err.retryInMs !== undefined) soonest = Math.min(soonest ?? Infinity, err.retryInMs);
-      if (i === models.length - 1) throw new AiUnavailableError(allUsedUp, err.message, soonest);
-      console.warn(`[assistant] a model did not answer, asking the next one: ${err.message}`);
-    }
-  }
-  throw new AiUnavailableError(false, "There is no model");
-};
-
 const MOST_IN_LINE = 40;
 
 /** When the model is busy, the questions wait in line instead of failing, and are answered in order. */

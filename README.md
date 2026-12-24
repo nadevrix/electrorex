@@ -44,7 +44,7 @@ You do not need to know how to program. Rex, the assistant in the dashboard, tur
 
 Rex also explains why a payment failed, and prepares limits, pauses, orders and approved contracts. It only proposes: nothing changes until the owner accepts the card. It never sees a key or a secret and cannot take money out.
 
-The model does not write the program. It fills in a description of the machine (parts and rules), which the gateway checks. The program, the wires and the scene come out of that description, so a wrong answer cannot become code that does something else. The model is `gpt-oss-120b`, an open one, on Cloudflare Workers AI. The free plan pays about a hundred answers a day; with `AI_URL`, `AI_MODEL` and `AI_KEY` it uses any other model with the same kind of API, and the free one becomes its backup. When that model takes only so many questions a minute, the rest wait in line. The ready machines work without any model.
+The model does not write the program. It fills in a description of the machine (parts and rules), which the gateway checks. The program, the wires and the scene come out of that description, so a wrong answer cannot become code that does something else. The model is `deepseek-v4.1-flash`, an open one, on [Adaption](https://adaptionlabs.ai); `AI_URL`, `AI_MODEL` and `AI_KEY` choose any other with the same kind of API. When the model takes only so many questions a minute, the rest wait in line. The ready machines work without any model.
 
 ## Why it is needed
 

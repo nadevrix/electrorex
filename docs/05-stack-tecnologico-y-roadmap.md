@@ -7,7 +7,7 @@
 | Contratos | Solidity 0.8.28, Hardhat 3, viem | Lo estándar en Arbitrum |
 | Backend | TypeScript y viem. En Cloudflare, un Durable Object; en tu computadora, Node.js con Fastify | Las rutas y las reglas son las mismas en los dos. Solo cambia quién recibe el pedido |
 | Panel | Next.js 15, Tailwind CSS 4, three.js | Son archivos fijos, sin servidor propio. La escena 3D se descarga solo cuando hace falta |
-| Asistente | `gpt-oss-120b` en Cloudflare Workers AI | Es un modelo abierto y el plan gratis alcanza para probar. Se puede usar otro con `AI_URL`, `AI_MODEL` y `AI_KEY`, y este queda de respaldo; si el otro se llena, las preguntas esperan en fila. Antes de elegirlo hay que probarlo desde Cloudflare: algunos servicios rechazan lo que sale de ahí |
+| Asistente | `deepseek-v4.1-flash` en Adaption | Es un modelo abierto y contesta en 1 a 4 segundos. Acepta 25 preguntas por minuto; las demás esperan en fila. Se cambia con `AI_URL`, `AI_MODEL` y `AI_KEY` |
 | Datos | PostgreSQL (Neon). En desarrollo, PGlite | PGlite no necesita instalar nada |
 | Placas | C++, Python, TypeScript | Hablan solo con el gateway, nunca con la blockchain |
 
@@ -17,7 +17,7 @@
 - **No se duerme.** Cuando no pasa nada, el gateway descansa sin cortar las conexiones ni gastar base de datos, y despierta con el primer pedido.
 - **Todo lo importante vive en la base.** El gateway puede apagarse en cualquier momento: al volver, sigue los pagos desde lo que quedó anotado.
 - **Un pago se firma y se anota antes de enviarlo.** Si el servidor se corta en el medio, se vuelve a enviar la misma transacción firmada, así que nunca se paga dos veces.
-- **Límites del plan gratis:** 100 000 pedidos al día, 50 pedidos hacia afuera por turno (un pago usa unos 15) y unas cien respuestas del asistente al día.
+- **Límites del plan gratis:** 100 000 pedidos al día y 50 pedidos hacia afuera por turno (un pago usa unos 15).
 - **Dominio propio antes de instalar placas en la calle.** Su dirección queda grabada en el código: cambiarla obliga a reprogramarlas una por una.
 
 ### Pasos

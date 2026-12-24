@@ -2,7 +2,7 @@ import "./files.js"; // first: the rest reads those files while it loads
 import { DurableObject } from "cloudflare:workers";
 import type { Duplex } from "node:stream";
 import { EvmAdapter } from "../../../gateway/src/chain/evmAdapter.js";
-import { firstOf, httpAi, inLine } from "../../../gateway/src/assistant/model.js";
+import { httpAi, inLine } from "../../../gateway/src/assistant/model.js";
 import { config } from "../../../gateway/src/config/env.js";
 import { EdgeHttpApp } from "../../../gateway/src/edge/httpApp.js";
 import { createPool } from "../../../gateway/src/infra/db.js";
@@ -14,7 +14,6 @@ import { registerRoutes } from "../../../gateway/src/transport/routes/index.js";
 import { WsRegistry } from "../../../gateway/src/transport/wsRegistry.js";
 import { toGateway, type GatewayEnv } from "../../toGateway.js";
 import { PostgresSocket } from "./postgresSocket.js";
-import { workersAi } from "./workersAi.js";
 
 /** Cloudflare allows 50 outgoing requests per turn on the free plan, so each turn sends one transaction and looks at it briefly. */
 const EVENTS_PER_TURN = 1;
@@ -55,13 +54,13 @@ export class Gateway extends DurableObject {
   /** Payments are sent by an alarm: it is stored, so it goes off even if this object stops in between. */
   private readonly kicker = { kick: () => void this.ctx.storage.setAlarm(Date.now()) };
 
-  constructor(ctx: DurableObjectState, env: { AI: Ai }) {
+  constructor(ctx: DurableObjectState, env: object) {
     super(ctx, env);
     this.db.on("error", (err) => console.warn("idle database connection closed", err.message));
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"PING"}', '{"t":"PONG"}'));
     for (const socket of ctx.getWebSockets()) this.board(socket);
     void ctx.blockConcurrencyWhile(async () => {
-      await registerRoutes(this.http.asFastify(), { db: this.db, chain: this.chain, worker: this.kicker, ws: this.ws, ai: config.ai ? inLine(firstOf(httpAi(config.ai), workersAi(env.AI))) : workersAi(env.AI) });
+      await registerRoutes(this.http.asFastify(), { db: this.db, chain: this.chain, worker: this.kicker, ws: this.ws, ai: config.ai && inLine(httpAi(config.ai)) });
       // Something may have been left halfway.
       this.kicker.kick();
     });

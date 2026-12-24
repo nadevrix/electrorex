@@ -4,7 +4,7 @@ import { languageOf } from "../src/assistant/language.js";
 import { sampleMachines } from "./machines.js";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { AiUnavailableError, firstOf, httpAi, inLine, type ChatAnswer, type ChatRequest } from "../src/assistant/model.js";
+import { AiUnavailableError, httpAi, inLine, type ChatAnswer, type ChatRequest } from "../src/assistant/model.js";
 import { config } from "../src/config/env.js";
 import { checkMachine, viewMachine } from "../src/machine/index.js";
 import { MACHINE_BOARDS } from "../src/machine/parts.js";
@@ -100,12 +100,15 @@ describe("assistant", () => {
   let kiosk: { id: string }, slug: string;
   let script: Array<Partial<ChatAnswer> | Error> = [];
   let asked: ChatRequest[] = [];
+  /** What the first question waits for. */
+  let thinking: Promise<void> | undefined;
   const call = (name: string, args: unknown) => ({ toolCalls: [{ id: "c1", type: "function" as const, function: { name, arguments: typeof args === "string" ? args : JSON.stringify(args) } }] });
 
   before(async () => {
     gw = await createTestApp(undefined, async (request) => {
       asked.push(structuredClone(request));
       const next = script.shift() ?? { content: "Done talking." };
+      if (asked.length === 1) await thinking;
       if (next instanceof Error) throw next;
       return { content: "", toolCalls: [], ...next };
     });
@@ -115,7 +118,7 @@ describe("assistant", () => {
   });
   after(async () => { await gw.app.close(); await gw.db.close(); });
   beforeEach(async () => {
-    [script, asked] = [[], []];
+    [script, asked, thinking] = [[], [], undefined];
     await gw.db.query("DELETE FROM assistant_messages");
   });
 
@@ -250,16 +253,6 @@ describe("assistant", () => {
     assert.deepEqual([body.messages[1].content, body.messages[1].proposal], ["What should it do?", null]);
   });
 
-  it("asks the next model when one has used up its answers", async () => {
-    const empty = async () => { throw new AiUnavailableError(true, "none left"); };
-    const works = async () => ({ content: "Hello", toolCalls: [] });
-    assert.equal((await firstOf(empty, works)({} as never)).content, "Hello");
-    await assert.rejects(firstOf(empty, empty)({} as never), (err: AiUnavailableError) => err.usedUp);
-    // One of them is only busy: it is worth trying again in a minute.
-    const busy = async () => { throw new AiUnavailableError(false, "too fast"); };
-    await assert.rejects(firstOf(busy, empty)({} as never), (err: AiUnavailableError) => !err.usedUp);
-  });
-
   it("stops asking after a few turns", async () => {
     script = Array.from({ length: 9 }, () => call("build_machine", { ...SODA, rules: [] }));
     const { body } = await say("soda");
@@ -331,13 +324,25 @@ describe("assistant", () => {
   });
 
   it("answers with sense when the model cannot, and saves nothing", async () => {
-    script = [new AiUnavailableError(true, "4006")];
+    script = [new AiUnavailableError(true, "no credit")];
     const out = await say("hello");
-    assert.deepEqual([out.status, /tomorrow/.test(out.body.error)], [503, true]);
+    assert.deepEqual([out.status, /cannot answer for now/.test(out.body.error)], [503, true]);
     assert.deepEqual((await api(gw.app, "GET", "/v1/assistant", { token: ana })).body.messages, []);
     assert.equal((await say("")).status, 400);
     assert.equal((await say("x".repeat(1001))).status, 400);
     assert.equal((await api(gw.app, "POST", "/v1/assistant", { body: { message: "hi" } })).status, 401);
+  });
+
+  it("answers one question at a time for each person", async () => {
+    let finish = () => {};
+    thinking = new Promise((resolve) => { finish = resolve; });
+    const first = say("first");
+    while (!asked.length) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal((await say("second")).status, 429);
+    assert.equal((await say("mine", bob)).status, 200);
+    finish();
+    assert.equal((await first).status, 200);
+    assert.equal((await say("and now?")).status, 200);
   });
 
   it("limits the messages of a day, also after clearing the conversation", async () => {

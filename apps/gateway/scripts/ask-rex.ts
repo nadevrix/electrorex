@@ -66,13 +66,12 @@ await db.query(
 );
 
 let asked = 0;
-/** What it spends, in the units of the free plan (10,000 a day): 31,818 for a million tokens read and 68,182 for a million written. */
-let spent = 0;
+let [read, written] = [0, 0];
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (...args) => {
   const res = await realFetch(...args);
   const { usage } = (await res.clone().json().catch(() => ({}))) as { usage?: { prompt_tokens: number; completion_tokens: number } };
-  if (usage) spent += usage.prompt_tokens * 0.031818 + usage.completion_tokens * 0.068182;
+  if (usage) [read, written] = [read + usage.prompt_tokens, written + usage.completion_tokens];
   return res;
 };
 const model = inLine(httpAi(config.ai));
@@ -97,5 +96,5 @@ for (const [i, c] of CASES.entries()) {
   }
 }
 await db.close();
-console.log(`${bad ? `${bad} wrong` : "All good"}. ${asked} questions, ${Math.round(spent)} units of the 10,000 of a day`);
+console.log(`${bad ? `${bad} wrong` : "All good"}. ${asked} questions, ${read} tokens read and ${written} written`);
 process.exitCode = bad ? 1 : 0;

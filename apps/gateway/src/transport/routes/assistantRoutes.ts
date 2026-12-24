@@ -79,6 +79,9 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
     return { available: ai !== null, messages: await conversation(req) };
   });
 
+  /** One question at a time for each person: nobody fills the line of the others, nor goes over the limit of the day. */
+  const asking = new Set<string>();
+
   app.post("/v1/assistant", auth, async (req) => {
     requireOwner(req, "talk to the assistant");
     if (!ai) throw new HttpError(503, "This server has no assistant. Everything else works.");
@@ -86,6 +89,17 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
     const body = (req.body ?? {}) as { message?: unknown; board?: unknown; machine?: unknown };
     const message = typeof body.message === "string" ? body.message.trim() : "";
     if (!message || message.length > 1000) throw new HttpError(400, "Write a message of up to 1000 characters.");
+    if (asking.has(userId)) throw new HttpError(429, "Rex is still answering your last question.");
+    asking.add(userId);
+    try {
+      return await reply(req, userId, message, body);
+    } finally {
+      asking.delete(userId);
+    }
+  });
+
+  async function reply(req: FastifyRequest, userId: string, message: string, body: { board?: unknown; machine?: unknown }): Promise<{ messages: AssistantMessage[] }> {
+    if (!ai) throw new HttpError(503, "This server has no assistant. Everything else works.");
     const { rows } = await db.query<{ n: string }>(
       "SELECT count(*) AS n FROM assistant_messages WHERE user_id = $1 AND role = 'user' AND created_at > now() - interval '24 hours'",
       [userId]
@@ -102,7 +116,7 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
     } catch (err) {
       if (!(err instanceof AiUnavailableError)) throw err;
       req.log.error({ err: err.message }, "assistant");
-      throw new HttpError(503, err.usedUp ? "Rex has used up the free answers of today. It comes back tomorrow. The ready machines work without it." : "Rex did not answer. Try again in a moment.");
+      throw new HttpError(503, err.usedUp ? "Rex cannot answer for now. The ready machines work without it." : "Rex did not answer. Try again in a moment.");
     }
     // Both together: a question without its answer would confuse the next one.
     const { rows: saved } = await db.query<AssistantMessage>(
@@ -112,7 +126,7 @@ export async function registerAssistantRoutes(app: FastifyInstance, { db, ai }: 
       [userId, message, result.content, result.proposal && JSON.stringify(result.proposal)]
     );
     return { messages: saved.sort((a, b) => Number(a.id) - Number(b.id)) };
-  });
+  }
 
   /** What the person did with a proposal, so that it is remembered. */
   app.post("/v1/assistant/:id/outcome", auth, async (req) => {
